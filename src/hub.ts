@@ -40,8 +40,17 @@ export function repoInput(input: string) {
 
 export function modelName(id: string) {
   if (id === "tinyasr") return "TinyASR";
+  if (id === "parakeet:tpmaerk/parakeet-ultra-sherpa-onnx-int8") return "Parakeet Ultra";
   const name = id.split("/").pop()!.replace(/^sherpa-onnx-(nemo-)?/i, "");
   return name.replace(/^parakeet-tdt-0.6b-(.+)-int8$/i, "Parakeet $1").replace(/^whisper-/i, "Whisper ");
+}
+
+export function selectStreamModel(streamModel: string, language: string): { streamModel: string; tinyLanguage?: string } {
+  // Parakeet detects speech itself. Leave TinyASR's saved languages intact.
+  if (streamModel.startsWith("whisper:") && !whisperOptions(streamModel).includes(language)) {
+    return { streamModel, tinyLanguage: "auto" };
+  }
+  return { streamModel };
 }
 
 export function layout(repo: string, names: string[]) {

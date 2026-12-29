@@ -5,7 +5,7 @@
 // Плагин регистрирует сервис «kenzo-voice» с transcribe() и реализует
 // распознавание в host.ts; здесь живут настройки, CLI и доставка на машины.
 import { type BbPluginApi } from "@get-bb/plugin-sdk";
-import { hubAction, hubCatalog, repoInput, whisperOptions } from "./src/hub.ts";
+import { hubAction, hubCatalog, repoInput, selectStreamModel } from "./src/hub.ts";
 import { catalog } from "./src/hub-catalog.ts";
 import { hostContract } from "./src/host-contract.js";
 import { tinySocket } from "./src/tiny-socket.js";
@@ -879,8 +879,7 @@ export default async function plugin(bb: BbPluginApi) {
             state.models.find(m => m.id === input || (repo && m.id.endsWith(":" + repo)))?.id;
           if (!streamModel) throw new Error("Model is not installed on this machine");
           const { tinyLanguage } = await readSettings();
-          await writeSettings({ tinyPlace: "server", tinyHost: hostId, streamModel,
-            tinyLanguage: streamModel === "tinyasr" || whisperOptions(streamModel).includes(tinyLanguage) ? tinyLanguage : "auto" });
+          await writeSettings({ tinyPlace: "server", tinyHost: hostId, ...selectStreamModel(streamModel, tinyLanguage) });
           bb.realtime.publish("state-changed", { settings: true });
           return ok(JSON.stringify({ target: hostId || "server", streamModel }));
         }

@@ -93,3 +93,11 @@ test("TinyASR accepts only supported language pairs and keeps the selected pack"
     assert.deepEqual(sanitizePatch({ tinyLanguage }), {});
   }
 });
+
+test("Ultra uses a short display name and preserves TinyASR languages", async () => {
+  const { modelName, selectStreamModel } = await import("../src/hub.ts");
+  const streamModel = "parakeet:tpmaerk/parakeet-ultra-sherpa-onnx-int8";
+  assert.equal(modelName(streamModel), "Parakeet Ultra");
+  assert.deepEqual(selectStreamModel(streamModel, "ru,en"), { streamModel });
+  assert.equal(selectStreamModel("whisper:csukuangfj/sherpa-onnx-whisper-tiny", "ru,en").tinyLanguage, "auto");
+});

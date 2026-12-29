@@ -355,8 +355,8 @@ test("Model Hub distinguishes server and machine libraries and selects installed
   t.after(() => { cleanup(); resetDictationSettings(); });
   const app = await loadPluginApp(() => import("../app.tsx"));
   const section = app.settingsSections.find(item => item.id === "voice-input")!;
-  const model = { id: "parakeet:csukuangfj/sherpa-onnx-nemo-parakeet-tdt-0.6b-v3-int8", sha: "1".repeat(40), bytes: 671607391 };
-  const settings = { tinyPlace: "server", tinyLanguage: "ru", streamModel: "tinyasr", tinyWarm: false };
+  const model = { id: "parakeet:tpmaerk/parakeet-ultra-sherpa-onnx-int8", sha: "1".repeat(40), bytes: 670576838 };
+  const settings = { tinyPlace: "server", tinyLanguage: "ru,en", streamModel: "tinyasr", tinyWarm: false };
   const targets: unknown[] = [];
   const slot = renderSlot(section, {}, { pluginId: "voice-input", rpc: {
     recorderSettings: () => ({ settings }),
@@ -371,14 +371,19 @@ test("Model Hub distinguishes server and machine libraries and selects installed
   } });
   const openHub = await slot.findByRole("button", { name: "Model Hub" });
   await act(async () => fireEvent.click(openHub));
-  await slot.findByText("Parakeet v3");
+  await slot.findByText("Parakeet Ultra");
   assert.deepEqual(targets, [{}]);
   await act(async () => fireEvent.change(slot.getByRole("combobox", { name: "Run on" }), { target: { value: "laptop" } }));
   await waitFor(() => assert.deepEqual(targets[1], { hostId: "laptop" }));
   await act(async () => fireEvent.click(slot.getByText("Use")));
   assert.equal(settings.streamModel, model.id);
-  assert.equal(settings.tinyLanguage, "auto");
+  assert.equal(slot.container.querySelector(".vi-pack-title strong")?.textContent, "Parakeet Ultra");
+  assert.equal(settings.tinyLanguage, "ru,en");
   assert.equal(slot.queryByText("Catalog"), null);
+  await act(async () => fireEvent.click(slot.getByRole("button", { name: "Model Hub" })));
+  await act(async () => fireEvent.click(slot.getByText("Use")));
+  assert.equal(settings.streamModel, "tinyasr");
+  assert.ok(slot.getByText("Русский + English"));
 });
 
 test("TinyASR limits detection to the checked languages and keeps one selected", async t => {

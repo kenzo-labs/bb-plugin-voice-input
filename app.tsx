@@ -1,6 +1,6 @@
 import "./app.css";
 import { ModelBrowser } from "./src/frontend/model-browser";
-import { modelName, whisperOptions } from "./src/hub";
+import { modelName, selectStreamModel, whisperOptions } from "./src/hub";
 import { voiceEffects } from "./src/frontend/composer-delivery";
 import { useCallback, useEffect, useRef, useState, useSyncExternalStore } from "react";
 import { definePluginApp, useRealtime, useRpc } from "@get-bb/plugin-sdk/app";
@@ -364,8 +364,7 @@ function TinySettings({ t, values, save }: {
           place === "device" ? t.tiny.deviceHint : t.tiny.serverHint}</p>
         {open && <ModelBrowser key={target} active={active} language={language} device={place === "device"}
           hostId={hostId} t={t} choose={id => {
-            const supported = id === "tinyasr" || whisperOptions(id).includes(language);
-            void save({ streamModel: id, tinyLanguage: supported ? language : "auto" });
+            void save(selectStreamModel(id, language));
             setOpen(false);
           }} />}
         {place === "server" && (
