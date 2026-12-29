@@ -2,7 +2,11 @@
 
 Kenzo Labs fork of [BB Voice Input by Kirill Vechkasov](https://github.com/VKirill/bb-plugin-voice-input) with a compact recorder and live text inspired by Parakeet Live.
 
-Whisper and GigaAM show recent words as you speak. The checkmark finishes recording and inserts the full transcript. Cancel leaves the draft unchanged. Turn preview off under General → Live transcript. Cloud engines only transcribe the final recording.
+Whisper and GigaAM show recent words as you speak. Tap ↑ while speaking to send the final transcript, or tap the waveform to keep it as a draft. Cancel leaves the draft unchanged. Turn preview off under General → Live transcript. Cloud engines only transcribe the final recording.
+
+For Russian, English and Ukrainian (interface language when speech detection is automatic), the browser downloads [TinyASR](https://github.com/dkaraush/tinyasr/tree/8bdecc4d2bdd3eb53f3c7961372f8b102ea86dd0) and its model (GPL-3.0-or-later) with [Silero VAD](https://github.com/snakers4/silero-vad) (MIT) from GitHub on first use, about 36 MB. The files are verified and cached locally. Only static assets are requested from GitHub. Preview audio stays in the browser once streaming starts. While loading, if unsupported, or for other languages, the configured local recognition machine previews up to 12 seconds of recent audio. By default your selected engine transcribes the complete recording.
+
+**Fast finish** lets TinyASR finalize the entire dictation on device. It uses committed words and a final pass on the open sentence. Missing audio, an unavailable model, an empty result or a slow final pass fall back to the full recording. Recording history, a nonempty vocabulary or AI editing also use your selected engine. Disable Fast finish for the original engine's accuracy or automatic language detection.
 
 Requires **BB 0.48.1+ / Plugin SDK 0.6.104+**.
 

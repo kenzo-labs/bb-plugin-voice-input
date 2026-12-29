@@ -744,7 +744,11 @@ export function mountVoiceInputInterceptor({ signal }: { signal?: AbortSignal } 
     center.id = "bb-voice-center-wrap";
 
     canvasElement = document.createElement("canvas");
-    center.appendChild(canvasElement);
+    const stopBtn = document.createElement("button");
+    stopBtn.id = "bb-voice-stop-btn";
+    stopBtn.type = "button";
+    stopBtn.appendChild(canvasElement);
+    center.appendChild(stopBtn);
 
     if (typeof ResizeObserver !== "undefined") {
       resizeObserver = new ResizeObserver(() => {
@@ -761,7 +765,10 @@ export function mountVoiceInputInterceptor({ signal }: { signal?: AbortSignal } 
 
     timerElement = document.createElement("span");
     timerElement.id = "bb-voice-clock";
-    center.appendChild(timerElement);
+    stopBtn.appendChild(timerElement);
+    const check = document.createElement("span");
+    check.innerHTML = CHECK_SVG;
+    stopBtn.appendChild(check);
 
     const badge = document.createElement("button");
     badge.type = "button";
@@ -786,37 +793,36 @@ export function mountVoiceInputInterceptor({ signal }: { signal?: AbortSignal } 
 
     bar.appendChild(center);
 
-    // Кнопка подтверждения [ ✓ ]
     const confirmBtn = document.createElement("button");
     confirmBtn.id = "bb-voice-confirm-btn";
     confirmBtn.type = "button";
-    confirmBtn.title = words().voice.finishRecording;
-    confirmBtn.setAttribute("aria-label", words().voice.finishRecording);
-    confirmBtn.innerHTML = CHECK_SVG;
 
-    let lastStopClickAt = 0;
-    let lastSendClickAt = 0;
-    const handleConfirm = (e: Event) => {
+    // Act on release so dragging off cancels the gesture. A mic tap may have
+    // replaced the original target with this button before the click arrives.
+    let pressed: EventTarget | null = null;
+    const handleConfirm = (e: MouseEvent) => {
       e.preventDefault();
       e.stopPropagation();
-      e.stopImmediatePropagation();
-      const now = Date.now();
-      if (isLeftoverClick(e, now)) return;
-      const state = globalVoiceSession.getSnapshot().state;
-      if (state === "recording") {
-        if (now - lastStopClickAt < 400) return;
-        lastStopClickAt = now;
-        void globalVoiceSession.stopAndTranscribe();
-        return;
-      }
-      if (state === "transcribing") {
-        if (now - lastSendClickAt < 400) return;
-        lastSendClickAt = now;
+      if (e.detail > 0 && pressed !== e.currentTarget) return;
+      pressed = null;
+      const snapshot = globalVoiceSession.getSnapshot();
+      if (e.currentTarget === stopBtn) {
+        if (snapshot.state === "recording") void globalVoiceSession.stopAndTranscribe({ draftOnly: true });
+      } else if (snapshot.state === "recording" && globalVoiceSession.canSendToDestination()) {
+        void globalVoiceSession.stopAndTranscribe({ forceSend: true });
+      } else if (snapshot.state === "transcribing" && !snapshot.sendingPending) {
         globalVoiceSession.requestSendAfterTranscription();
       }
     };
-    confirmBtn.addEventListener("pointerdown", handleConfirm, { capture: true });
-    confirmBtn.addEventListener("click", handleConfirm, { capture: true });
+    for (const button of [stopBtn, confirmBtn]) {
+      button.addEventListener("pointerdown", (e) => {
+        if (e.button !== 0) return;
+        e.preventDefault();
+        pressed = e.currentTarget;
+      });
+      button.addEventListener("pointercancel", () => { pressed = null; });
+      button.addEventListener("click", handleConfirm);
+    }
     confirmBtnElement = confirmBtn;
     bar.appendChild(confirmBtn);
 
@@ -867,6 +873,7 @@ export function mountVoiceInputInterceptor({ signal }: { signal?: AbortSignal } 
         canvasElement = null;
         spinnerElement = null;
         cachedCtx = null;
+        cssWidth = cssHeight = 0;
         timerElement = null;
         confirmBtnElement = null;
         cancelBtnElement = null;
@@ -921,7 +928,15 @@ export function mountVoiceInputInterceptor({ signal }: { signal?: AbortSignal } 
       cancelBtn.setAttribute("aria-label", words().voice.cancelRecording);
     }
 
-    const canQueueSend = isTranscribing && globalVoiceSession.canQueueSend();
+    const canQueueSend = isTranscribing
+      ? globalVoiceSession.canQueueSend()
+      : globalVoiceSession.canSendToDestination();
+    const stopBtn = barElement.querySelector<HTMLButtonElement>("#bb-voice-stop-btn");
+    if (stopBtn) {
+      stopBtn.disabled = isTranscribing;
+      stopBtn.title = isTranscribing ? "" : words().voice.finishRecording;
+      stopBtn.setAttribute("aria-label", isTranscribing ? words().voice.transcribing : words().voice.finishRecording);
+    }
     const isSendQueued = canQueueSend && snapshot.sendingPending === true;
     const transcribingLabel = isSendQueued ? words().voice.transcribingAndSending : words().voice.transcribing;
 
@@ -941,36 +956,18 @@ export function mountVoiceInputInterceptor({ signal }: { signal?: AbortSignal } 
       timerElement.style.fontSize = isTranscribing ? "13px" : "12px";
       timerElement.style.fontWeight = isTranscribing ? "500" : "600";
     }
-    // Обновляем состояние кнопки подтверждения / отправки после распознавания
     if (confirmBtnElement) {
-      confirmBtnElement.style.display = isTranscribing && !canQueueSend ? "none" : "flex";
-      if (isTranscribing) {
-        if (!canQueueSend) {
-          confirmBtnElement.disabled = true;
-          confirmBtnElement.removeAttribute("data-voice-send-btn");
-        } else if (isSendQueued) {
-          confirmBtnElement.disabled = true;
-          confirmBtnElement.innerHTML = CHECK_SVG;
-          confirmBtnElement.setAttribute("aria-pressed", "true");
-          confirmBtnElement.setAttribute("data-voice-send-btn", "queued");
-          confirmBtnElement.title = transcribingLabel;
-          confirmBtnElement.setAttribute("aria-label", transcribingLabel);
-        } else {
-          confirmBtnElement.disabled = false;
-          confirmBtnElement.innerHTML = SEND_SVG;
-          confirmBtnElement.setAttribute("aria-pressed", "false");
-          confirmBtnElement.setAttribute("data-voice-send-btn", "ready");
-          confirmBtnElement.title = words().voice.sendAfterTranscription;
-          confirmBtnElement.setAttribute("aria-label", words().voice.sendAfterTranscription);
-        }
+      confirmBtnElement.style.display = canQueueSend ? "flex" : "none";
+      confirmBtnElement.disabled = !canQueueSend || isSendQueued;
+      confirmBtnElement.innerHTML = isSendQueued ? CHECK_SVG : SEND_SVG;
+      if (canQueueSend) {
+        confirmBtnElement.dataset.voiceSendBtn = isSendQueued ? "queued" : "ready";
       } else {
-        confirmBtnElement.disabled = false;
-        confirmBtnElement.innerHTML = CHECK_SVG;
-        confirmBtnElement.removeAttribute("aria-pressed");
         confirmBtnElement.removeAttribute("data-voice-send-btn");
-        confirmBtnElement.title = words().voice.finishRecording;
-        confirmBtnElement.setAttribute("aria-label", words().voice.finishRecording);
       }
+      const label = isSendQueued ? transcribingLabel : words().voice.sendAfterTranscription;
+      confirmBtnElement.title = label;
+      confirmBtnElement.setAttribute("aria-label", label);
     }
 
     // Обновляем таймер при необходимости

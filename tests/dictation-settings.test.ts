@@ -40,3 +40,19 @@ test("confirmed publications advance revisions and notify listeners", () => {
   assert.equal(getDictationSettingsRevision(), before + 1);
   assert.equal(calls, 1);
 });
+
+test("fast finish requires opt-in and preserves the user's recognition pipeline", () => {
+  const local = {
+    fastFinish: true, engine: "whisper", saveRecordings: false, language: "auto", uiLanguage: "ru",
+    cleanupFillers: true, cleanupQuotes: false,
+  };
+  publishDictationSettings(local);
+  assert.deepEqual(getDictationSettings().fastFinish, { fillers: true, quotes: false, language: "auto" });
+  for (const patch of [
+    { livePreview: false }, { fastFinish: false }, { aiPassEnabled: true },
+    { vocabulary: "Kenzo" }, { language: "de" }, { saveRecordings: true }, { engine: "openai" },
+  ]) {
+    publishDictationSettings({ ...local, ...patch });
+    assert.equal(getDictationSettings().fastFinish, undefined);
+  }
+});

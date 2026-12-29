@@ -105,6 +105,7 @@ Key selection rules:
 | `hotkeyWinAlt`, `hotkeyWinCtrl`, `hotkeyWinShift`, `hotkeyWinMeta` | `false` | modifiers on Windows |
 | `silenceStopSeconds` | `0` | stop on silence, 0–10 s; `0` means off |
 | `autoSend` | `false` | auto-send after insertion |
+| `fastFinish` | `false` | Finalize on device with TinyASR when Live transcript is active for Russian, English or Ukrainian. Automatic language uses the configured UI language. History, vocabulary, AI editing and incomplete streams use the selected engine. |
 | `sendOnEnterDuringTranscription` | `false` | `Enter` and `Escape` control an active recording, see [Keys During Dictation](usage.md#keys-during-dictation) |
 | `holdSpace` | `false` | hold Space in the composer to dictate, see [Hold Space to Dictate](usage.md#hold-space-to-dictate) |
 | `holdSpaceAnywhere` | `false` | hold Space to dictate also when nothing has focus |

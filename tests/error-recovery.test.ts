@@ -349,7 +349,7 @@ test("tapping the Send button on the transcribing bar queues send-after-transcri
   assert.ok(sendBtn, "Send button should be clickable while transcribing");
   assert.equal(sendBtn.disabled, false);
 
-  sendBtn.dispatchEvent(new win.Event("pointerdown", { bubbles: true, cancelable: true }));
+  sendBtn.click();
   assert.equal(requested, true);
 
   const queuedBtn = doc.querySelector<HTMLButtonElement>('[data-voice-send-btn="queued"]');
@@ -357,3 +357,41 @@ test("tapping the Send button on the transcribing bar queues send-after-transcri
   assert.equal(queuedBtn.disabled, true);
   assert.match(doc.querySelector("#bb-voice-active-bar")?.textContent ?? "", /Transcribing and sending/);
 });
+
+for (const action of ["send", "draft", "cancel"] as const) {
+  test(`one tap during recording: ${action}`, async (t) => {
+    const { doc, win, onCleanup } = setupDom(t,
+      '<div data-promptbox><div data-promptbox-main></div><div data-promptbox-action-row></div></div>');
+    const { composer, sent, getDraft } = fakeComposer("thr_err");
+    const dispose = mountVoiceInputInterceptor();
+    const session = globalVoiceSession;
+    onCleanup(() => {
+      session.cancelRecording();
+      session.setTranscribeFn(null);
+      dispose();
+    });
+    let calls = 0;
+    session.setTranscribeFn(async () => {
+      calls++;
+      return { ok: true, text: "One sentence.", error: null };
+    });
+    await testRecording(t, session, composer)();
+    const button = doc.querySelector<HTMLButtonElement>(
+      action === "send" ? '[data-voice-send-btn="ready"]' :
+      action === "draft" ? "#bb-voice-stop-btn" : "#bb-voice-cancel-btn");
+    assert.ok(button);
+    // A click left over from tapping the microphone must never send.
+    doc.body.dispatchEvent(new win.MouseEvent("pointerdown", { bubbles: true }));
+    button.dispatchEvent(new win.MouseEvent("click", { detail: 1, bubbles: true }));
+    assert.equal(session.getSnapshot().state, "recording");
+    button.dispatchEvent(new win.MouseEvent("pointerdown", { bubbles: true, cancelable: true }));
+    button.dispatchEvent(new win.MouseEvent("click", { detail: 1, bubbles: true, cancelable: true }));
+    assert.equal(session.getSnapshot().sendingPending, action === "send");
+    for (let i = 0; i < 50 && session.getSnapshot().state !== "idle"; i++) {
+      await new Promise((resolve) => setTimeout(resolve, 5));
+    }
+    assert.equal(calls, action === "cancel" ? 0 : 1);
+    assert.deepEqual(sent, action === "send" ? ["One sentence."] : []);
+    assert.equal(getDraft(), action === "cancel" ? "" : "One sentence.");
+  });
+}

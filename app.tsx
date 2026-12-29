@@ -676,6 +676,15 @@ function VoiceInputSettings() {
             />
           )}
 
+          {(state.activeEngine === "whisper" || state.activeEngine === "gigaam") && values.livePreview !== false && (
+            <Toggle
+              label={t.dictation.fastFinish}
+              hint={t.dictation.fastFinishHint}
+              checked={values.fastFinish === true}
+              onChange={(fastFinish) => void save({ fastFinish })}
+            />
+          )}
+
           {activeEngine && !activeEngine.ready && (
             <Button
               size="sm"

@@ -105,18 +105,18 @@ function setupDom(t: TestContext, options: { enterDuringTranscription?: boolean;
   };
 }
 
-test("Enter during recording finishes recording into draft and refocuses composer once idle", async (t) => {
+test("Enter during recording requests send once and refocuses composer once idle", async (t) => {
   const h = setupDom(t);
   h.setState("recording");
   const down = h.key("keydown", "Enter");
   assert.equal(down.defaultPrevented, true);
   h.key("keyup", "Enter");
-  assert.deepEqual(h.events, ["stop:draft"]);
+  assert.deepEqual(h.events, ["stop:send"]);
 
   h.document.body.focus();
   h.setState("idle");
   await new Promise((r) => setTimeout(r, 15));
-  assert.deepEqual(h.events, ["stop:draft", "focus"]);
+  assert.deepEqual(h.events, ["stop:send", "focus"]);
 });
 
 test("Enter during transcribing blocks premature draft send and arms send-after-transcription when enabled", (t) => {

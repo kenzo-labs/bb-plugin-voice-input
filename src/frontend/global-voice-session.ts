@@ -2,6 +2,7 @@
 // Живёт на уровне окна приложения (App-level singleton) и не зависит
 // от смены вкладок, роутинга или размонтирования компонентов PromptBox.
 
+import { cleanupText } from "../cleanup.ts";
 import { monitorSpeech } from "./live-preview.ts";
 import { toast } from "sonner";
 import type { PluginComposerApi } from "@get-bb/plugin-sdk/app";
@@ -71,6 +72,7 @@ export type StopAndTranscribeOptions =
   | {
       transcribeFn?: TranscribeFunction;
       forceSend?: boolean;
+      draftOnly?: boolean;
     };
 
 // Лимиты схемы transcribeAudio на сервере: id до 200, заголовок до 500 (берём 400, как контекст треда).
@@ -174,7 +176,7 @@ export class GlobalVoiceSession {
   private allowQueuedSend = true;
   private activeRetry: object | null = null;
 
-  private stopPreview?: () => void;
+  private stopPreview?: ReturnType<typeof monitorSpeech>;
   private audioContext: AudioContext | null = null;
   private analyser: AnalyserNode | null = null;
   private timeData: Uint8Array<ArrayBuffer> | null = null;
@@ -493,13 +495,15 @@ export class GlobalVoiceSession {
     return this.sourceRoot;
   }
 
-  // Общий механизм «отправить после распознавания»: Enter во время распознавания
-  // взводит этот флаг, а Enter при удержании Пробела передаёт forceSend в stopAndTranscribe.
-  public canQueueSend(): boolean {
+  public canSendToDestination(): boolean {
     const destination = this.composerDestination;
-    return this.snapshot.state === "transcribing" && this.allowQueuedSend && !!destination &&
+    return this.allowQueuedSend && !!destination &&
       manualImprovement.getComposerByKey(destination.key) !== null &&
       currentComposerRoute() === destination.route;
+  }
+
+  public canQueueSend(): boolean {
+    return this.snapshot.state === "transcribing" && this.canSendToDestination();
   }
 
   public requestSendAfterTranscription(): boolean {
@@ -620,10 +624,11 @@ export class GlobalVoiceSession {
     customTranscribeFn?: TranscribeFunction,
     retryId?: number,
     sourceRoot?: HTMLElement | null,
+    localResult?: { text: string; rawText: string },
   ): Promise<void> {
     let outcome: { text: string; rawText: string } | { reason: RecoveryReason };
     try {
-      const audioBase64 = await blobToBase64(audio.blob);
+      const audioBase64 = localResult ? "" : await blobToBase64(audio.blob);
       if (transcriptionGeneration !== this.recordingGeneration) return;
 
       const controller = new AbortController();
@@ -650,7 +655,7 @@ export class GlobalVoiceSession {
           }
         });
 
-      const rawResult: unknown = await fn({
+      const rawResult: unknown = localResult ? { ok: true, ...localResult } : await fn({
         audioBase64,
         mimeType: audio.mimeType,
         filename: audio.filename,
@@ -727,6 +732,7 @@ export class GlobalVoiceSession {
     const sourceRoot = this.sourceRoot;
     const settings = getDictationSettings();
     const passiveAutoSend =
+      !(typeof options === "object" && options?.draftOnly) &&
       settings.ready &&
       this.behavior.autoSend &&
       !(settings.aiPassEnabled && (settings.aiPassTrigger === "manual" || settings.aiPassMode === "intent"));
@@ -758,6 +764,9 @@ export class GlobalVoiceSession {
     });
 
     if (generation !== this.recordingGeneration) return;
+    const fast = settings.fastFinish;
+    const final = fast && !customTranscribeFn && !this.transcribeFn && duration >= 500 && this.recordedChunks.length
+      ? this.stopPreview?.finish(duration) : undefined;
     this.cleanupAudio();
     const transcriptionGeneration = this.recordingGeneration;
 
@@ -777,6 +786,9 @@ export class GlobalVoiceSession {
       : this.mimeType.includes("wav") ? "wav"
       : "webm";
 
+    const rawText = final ? await final : "";
+    if (transcriptionGeneration !== this.recordingGeneration) return;
+    const text = fast && rawText ? cleanupText(rawText, fast).trim() : "";
     await this.runTranscription(
       transcriptionGeneration,
       currentTarget,
@@ -787,6 +799,7 @@ export class GlobalVoiceSession {
       customTranscribeFn,
       undefined,
       sourceRoot,
+      text ? { text, rawText } : undefined,
     );
   }
 

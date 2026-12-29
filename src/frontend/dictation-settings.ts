@@ -1,5 +1,7 @@
 export type DictationSettings = {
   livePreview: boolean;
+  previewLanguage?: string;
+  fastFinish?: { fillers: boolean; quotes: boolean; language: string };
   aiPassEnabled: boolean;
   aiPassTrigger: "automatic" | "manual";
   aiPassMode: "terms" | "intent";
@@ -49,7 +51,18 @@ export function publishDictationSettings(settings: Record<string, unknown>) {
   editorSignature = signature;
   const nextThreadContext = settings.aiPassThreadContext === true;
   const nextContextDraft = settings.aiPassContextDraft !== false;
+  const language = settings.language === "auto" ? settings.uiLanguage : settings.language;
+  const fast = settings.fastFinish === true && settings.livePreview !== false &&
+    (settings.engine === "whisper" || settings.engine === "gigaam") &&
+    settings.saveRecordings === false && !settings.aiPassEnabled && !settings.vocabulary &&
+    (language === "ru" || language === "en" || language === "uk");
   const next = {
+    ...(fast ? { fastFinish: {
+      fillers: settings.cleanupFillers !== false,
+      quotes: settings.cleanupQuotes !== false,
+      language: String(settings.language),
+    } } : {}),
+    ...(language === "ru" || language === "en" || language === "uk" ? { previewLanguage: language } : {}),
     livePreview: settings.livePreview !== false && (settings.engine === "whisper" || settings.engine === "gigaam"),
     aiPassEnabled: settings.aiPassEnabled === true,
     aiPassTrigger: settings.aiPassTrigger === "manual" ? "manual" : "automatic",

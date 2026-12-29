@@ -69,6 +69,8 @@ export type Dictionary = {
     spaceEnterSendHint: string;
     livePreview: string;
     livePreviewHint: string;
+    fastFinish: string;
+    fastFinishHint: string;
     autoSend: string;
     autoSendHint: string;
     showDictationConfirmation: string;

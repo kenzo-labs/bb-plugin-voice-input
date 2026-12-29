@@ -1,3 +1,6 @@
+import { getDictationSettings } from "./dictation-settings.ts";
+import { startTinyPreview } from "./tiny-preview.ts";
+
 // A rolling 12 s window bounds both memory and inference time. The full
 // MediaRecorder recording remains the only source for the final draft.
 const RATE = 16_000;
@@ -21,10 +24,35 @@ export function monitorSpeech(ctx: AudioContext, source: AudioNode, publish: (te
   let voiced = false;
   let pending: AbortController | null = null;
   let stopped = false;
+  let worker: Worker | null = null;
+  let streaming = false;
+  let captured = 0;
+  let complete = false;
+  const language = getDictationSettings().previewLanguage;
+  const fallback = () => {
+    worker?.terminate();
+    worker = null;
+    streaming = false;
+  };
+  if (language && typeof Worker !== "undefined") {
+    try {
+      worker = startTinyPreview(language, () => {
+        if (stopped || !worker) return;
+        streaming = true;
+        complete = captured <= LIMIT;
+        pending?.abort();
+        // Catch up on speech that arrived while the model was loading.
+        if (length) worker.postMessage(length < LIMIT ? buffer.subarray(0, length) : writeWindow());
+      }, text => { if (!stopped && streaming) publish(text); }, fallback);
+    } catch {
+      fallback();
+    }
+  }
 
   function stop() {
     if (stopped) return;
     stopped = true;
+    fallback();
     pending?.abort();
     processor.onaudioprocess = null;
     processor.disconnect();
@@ -76,8 +104,13 @@ export function monitorSpeech(ctx: AudioContext, source: AudioNode, publish: (te
       cursor = (cursor + 1) % LIMIT;
       length = Math.min(length + 1, LIMIT);
       fresh++;
+      captured++;
     }
-    if (fresh >= 1.6 * RATE && voiced && !pending) {
+    if (streaming && worker) {
+      const count = Math.min(LIMIT, Math.ceil(data.length / step));
+      if (cursor < count) worker.postMessage(buffer.subarray(LIMIT - (count - cursor)));
+      if (cursor) worker.postMessage(buffer.subarray(Math.max(0, cursor - count), cursor));
+    } else if (fresh >= 1.6 * RATE && voiced && !pending) {
       fresh = 0;
       voiced = false;
       void recognize();
@@ -85,5 +118,27 @@ export function monitorSpeech(ctx: AudioContext, source: AudioNode, publish: (te
   };
   source.connect(processor);
   processor.connect(ctx.destination);
-  return stop;
+
+  function finish(durationMs: number): Promise<string> | undefined {
+    if (!worker || !streaming || !complete || stopped || Math.abs(captured / RATE * 1000 - durationMs) > 350) {
+      return undefined;
+    }
+    // Transfer ownership to the short final pass. Audio capture can close now.
+    const active = worker;
+    worker = null;
+    return new Promise(resolve => {
+      const done = (text: string) => {
+        clearTimeout(timer);
+        active.terminate();
+        resolve(text);
+      };
+      const timer = setTimeout(() => done(""), 1200);
+      active.onerror = () => done("");
+      active.onmessage = ({ data }) => {
+        if (typeof data?.final === "string") done(data.final);
+      };
+      active.postMessage("finish");
+    });
+  }
+  return Object.assign(stop, { finish });
 }

@@ -166,7 +166,7 @@ export function mountActiveSessionKeys(host: ActiveSessionKeysHost): ActiveSessi
       swallowedEnter = true;
       if (!event.repeat) {
         refocusRoot = root;
-        void host.stopRecording({ forceSend: false });
+        void host.stopRecording({ forceSend: true });
       }
       return;
     }

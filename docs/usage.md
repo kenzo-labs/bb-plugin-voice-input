@@ -8,7 +8,7 @@ How to start and stop recording, where the text goes, and what happens to it aft
 
 | Method | What happens |
 |--------|--------------|
-| Microphone button in the BB composer | press to record, then choose the checkmark to finish or × to cancel |
+| Microphone button in the BB composer | tap to record, ↑ to send, the waveform to keep a draft, or × to cancel |
 | Holding the hotkey longer than 280 ms | recording runs while the key is held; release it and recording stops |
 | Two quick presses (the second within 420 ms) | recording continues hands-free until the next press |
 | A single short press with no second one | after 420 ms the recording is cancelled without recognition |
@@ -47,7 +47,7 @@ The `autoSend` setting (off by default) sends the message right after the text i
 - attachments are still uploading in the composer;
 - AI editing is enabled in `intent` mode or with the `manual` trigger.
 
-Tap **Send** on the recording bar during recognition, on mobile or desktop. `Enter` during recognition or while holding Space also works when the corresponding setting is enabled. Explicit Send works with `intent` mode or the `manual` trigger, but still checks the original draft, route, and selection, including after a retry.
+Tap **Send** on the recording bar during recording or recognition, on mobile or desktop. `Enter` during recognition or while holding Space also works when the corresponding setting is enabled. Explicit Send works with `intent` mode or the `manual` trigger, but still checks the original draft, route, and selection, including after a retry.
 
 ## Keys During Dictation
 
@@ -55,7 +55,7 @@ The `sendOnEnterDuringTranscription` setting (off by default) adds keyboard cont
 
 | Key | During recording | During recognition |
 |-----|------------------|--------------------|
-| `Enter` | stops recording; the text goes into the draft without sending | sends the message as soon as the text is inserted |
+| `Enter` | stops recording and sends once recognition finishes | sends the message as soon as the text is inserted |
 | `Escape` | cancels the recording | cancels recognition |
 
 The keys work only in the editor of the composer where the recording started, or when nothing on the page has focus. Buttons, links, the recording bar, other fields and other threads' composers keep their own `Enter` and `Escape`. While recognition runs, the recording bar shows "Transcribing and sending..." after `Enter`.
