@@ -175,13 +175,22 @@ test("return badge stays hidden while side-chat is visible and appears only when
   const badge = doc.getElementById("bb-voice-badge")!;
   assert.equal(badge.style.display, "none");
 
+  assert.equal(doc.getElementById("bb-voice-active-bar")!.hasAttribute("data-return-badge"), false);
   // User closes the side-chat panel while recording is still active.
-  doc.getElementById("right-pane")!.remove();
+  const side = doc.getElementById("right-pane")!;
+  const parent = side.parentElement!;
+  side.remove();
   win.dispatchEvent(new win.Event("popstate"));
 
   const bar = doc.getElementById("bb-voice-active-bar")!;
   assert.equal(doc.getElementById("left-pane")!.contains(bar), true);
   assert.equal(badge.style.display, "flex");
+  assert.equal(bar.hasAttribute("data-return-badge"), true);
+
+  parent.appendChild(side);
+  win.dispatchEvent(new win.Event("popstate"));
+  assert.equal(badge.style.display, "none");
+  assert.equal(bar.hasAttribute("data-return-badge"), false);
 });
 
 test("clicking mic in an unbound side-chat does not hijack the left main chat composer", async (t) => {
@@ -217,6 +226,18 @@ test("clicking mic in an unbound side-chat does not hijack the left main chat co
   assert.equal(left.getDraft(), "main draft");
   // Right unbound side-chat must receive the transcript.
   assert.match(rightEditor.value, /dictated in side chat/);
+});
+
+test("selecting a chat message does not look up or serialize a composer", t => {
+  const { win, doc, onCleanup } = setupMultiChatDom(t, TWO_PANES_HTML);
+  onCleanup(mountVoiceInputInterceptor());
+  const message = doc.createElement("p");
+  message.textContent = "Select this message";
+  doc.body.append(message);
+  win.getSelection()!.selectAllChildren(message);
+  const lookup = t.mock.method(doc, "querySelector");
+  doc.dispatchEvent(new win.Event("selectionchange"));
+  assert.equal(lookup.mock.callCount(), 0);
 });
 
 test("selectionchange updates caret in side-chat while recording even when URL belongs to main chat", async (t) => {

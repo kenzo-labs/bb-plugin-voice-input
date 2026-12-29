@@ -24,6 +24,10 @@ test("fold only an empty idle composer and never interrupt voice or a menu", t =
   });
   const tick = (ms = 500) => t.mock.timers.tick(ms);
   assert.equal(doc.documentElement.hasAttribute("data-vi-fold"), true);
+  const lookup = t.mock.method(doc, "querySelectorAll");
+  const outside = doc.getElementById("outside")!;
+  outside.dispatchEvent(new dom.window.MouseEvent("pointerdown", { bubbles: true }));
+  assert.equal(lookup.mock.callCount(), 0, "clicking in the chat should not scan the document");
   editor.click();
   tick(59000);
   assert.equal(clicks, 0);

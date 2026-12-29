@@ -50,12 +50,18 @@ export function mountComposerFold(doc: Document, session: Session) {
   function activity(event: Event) {
     if (busy) return;
     const target = event.target as Element | null;
-    if (target?.closest?.(portal)) return;
     const box = target?.closest?.("[data-promptbox]");
     if (!box) {
-      if (event.type === "pointerdown") refresh();
+      // Focused editors already get focusout. Only a pending, unfocused
+      // editor (e.g. opened with a tap) needs an outside press.
+      if (event.type === "pointerdown" && timers.size && !target?.closest?.(portal)) {
+        for (const pending of Array.from(timers.keys())) {
+          if (pending.hasAttribute("data-vi-interacted") && !pending.contains(doc.activeElement)) schedule(pending, "blur");
+        }
+      }
       return;
     }
+    if (target?.closest?.(portal)) return;
     if (event.type === "vi-composer-mounted" || (event.type === "focusin" && !seen.has(box))) {
       initial(box);
       return;

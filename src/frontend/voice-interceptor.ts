@@ -677,14 +677,19 @@ export function mountVoiceInputInterceptor({ signal }: { signal?: AbortSignal } 
   };
 
   const onSelectionChange = () => {
+    // Message selections must never fall back to the first editor in the page.
+    const anchor = window.getSelection()?.anchorNode;
+    const source = document.activeElement instanceof HTMLTextAreaElement
+      ? document.activeElement
+      : anchor instanceof Element ? anchor : anchor?.parentElement;
+    const editor = source?.closest<HTMLElement>(COMPOSER_EDITOR_SELECTOR);
+    if (!editor) return;
     const snapshot = globalVoiceSession.getSnapshot();
     if (snapshot.state !== "idle") {
       const { promptBox, isTargetVisible } = resolveSessionPromptBox();
-      if (!isTargetVisible || !promptBox) return;
-      rememberComposerCaretFromDocument(promptBox);
-      return;
+      if (!isTargetVisible || !promptBox?.contains(editor)) return;
     }
-    rememberComposerCaretFromDocument();
+    rememberComposerCaretFromDocument(editor);
   };
 
   // Окно потеряло фокус с зажатой клавишей диктовки — почти всегда Alt+Tab
@@ -829,6 +834,9 @@ export function mountVoiceInputInterceptor({ signal }: { signal?: AbortSignal } 
     if (!badgeElement || !badgeLabel) return;
     if (visible !== lastBadgeVisible) {
       badgeElement.style.display = visible ? "flex" : "none";
+      // Keep style invalidation local. Matching inline style changes via :has()
+      // also slows down thread navigation when the recorder isn't mounted.
+      barElement?.toggleAttribute("data-return-badge", visible);
       lastBadgeVisible = visible;
     }
     if (visible && (targetTitle !== lastBadgeTitle || badgeLabel.textContent !== words().voice.badgeLabel(targetTitle))) {
