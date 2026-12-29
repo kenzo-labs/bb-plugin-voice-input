@@ -202,6 +202,36 @@ body > #bb-voice-active-bar {
 .vi-readiness[data-state=warm]::before { box-shadow: 0 0 0 3px #16ad771a; }
 .vi-models .vi-tiny-language { padding-block: 5px; }
 .vi-models .vi-tiny-language select { width: min(46%, 245px); height: 35px; padding: 0 8px; min-width: 0; border: 1px solid var(--vi-line); }
+.vi-languages summary { cursor: pointer; list-style: none; }
+.vi-languages summary::-webkit-details-marker { display: none; }
+.vi-languages summary span {
+  display: flex; align-items: center; justify-content: space-between; gap: 8px;
+  width: min(46%, 245px); min-height: 35px; padding: 5px 10px;
+  border: 1px solid var(--vi-line); border-radius: 9px;
+  background: color-mix(in srgb, currentColor 3%, transparent);
+}
+.vi-languages summary span::after {
+  content: ""; flex: none; width: 7px; height: 7px; border: solid currentColor;
+  border-width: 0 1.5px 1.5px 0; transform: translateY(-2px) rotate(45deg);
+}
+.vi-languages[open] summary span::after { transform: translateY(2px) rotate(225deg); }
+.vi-languages[open] { border-bottom: 1px solid var(--vi-line); padding-bottom: 9px; margin-bottom: 9px; }
+.vi-language-hint { margin: 8px 0; color: var(--muted-foreground); font-size: 13px; }
+.vi-language-choices { display: flex; flex-wrap: wrap; gap: 6px; margin-bottom: 6px; }
+.vi-language-choices label {
+  display: flex; align-items: center; gap: 7px; padding: 8px 12px; min-height: 38px;
+  border-radius: 10px; cursor: pointer; font-size: 14px; border: 1px solid var(--vi-line);
+}
+.vi-language-choices input { accent-color: var(--vi-accent); width: 16px; height: 16px; }
+.vi-language-choices label:has(:checked) {
+  background: color-mix(in srgb, var(--vi-accent) 6%, transparent);
+  border-color: color-mix(in srgb, var(--vi-accent) 25%, transparent);
+}
+@container (max-width: 480px) {
+  .vi-models .vi-languages summary { flex-direction: column; align-items: stretch; gap: 4px; }
+  .vi-languages summary span { width: 100%; }
+  .vi-language-choices { flex-direction: column; }
+}
 .vi-route { margin: 4px 0 15px; line-height: 1.5; }
 .vi-models .vi-toggle { border-top: 1px solid var(--vi-line); padding: 15px 0; }
 .vi-toggle { flex-direction: row-reverse; justify-content: space-between; cursor: pointer; gap: 18px; }

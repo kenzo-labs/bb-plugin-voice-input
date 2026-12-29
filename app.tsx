@@ -10,7 +10,7 @@ import { Checkbox } from "@/components/ui/checkbox";
 import type { rpcContract } from "./server";
 import { dictionary, LANGUAGE_NAMES, UI_LANGUAGES, type Dictionary } from "./src/i18n/index";
 import { dictationBehaviorFromSettings, publishDictationBehavior } from "./src/frontend/dictation-behavior";
-import { speechNames, speechPack } from "./src/speech-packs";
+import { autoLanguages, speechNames, speechPack } from "./src/speech-packs";
 import { models, modelPatch, type StreamPlace } from "./src/model-hub";
 import { startTinyPreview, tinyModelCached } from "./src/frontend/tiny-preview";
 import { publishDictationSettings, tinyOptions } from "./src/frontend/dictation-settings";
@@ -244,7 +244,7 @@ function ModelStatus({ place, hostId, language, keepWarm, t, active, open, toggl
       </svg>
       <div className="vi-pack-title">
         <strong>{modelName(active)}</strong>
-        <small>{active === "tinyasr" ? pack.id.toUpperCase().replaceAll("-", " · ") + "　" + size + " MB" : "ONNX · INT8"}</small>
+        <small>{active === "tinyasr" ? (pack === speechPack("auto") ? "" : pack.id.toUpperCase().replaceAll("-", " · ") + "　") + size + " MB" : "ONNX · INT8"}</small>
       </div>
       <span className="vi-readiness" data-state={state} aria-live="polite">
         {state === "missing" || state === "error" ? (
@@ -255,6 +255,49 @@ function ModelStatus({ place, hostId, language, keepWarm, t, active, open, toggl
       </span>
       <button type="button" className="vi-hub-trigger" aria-expanded={open} onClick={toggle}>Model Hub <span aria-hidden="true">{open ? "⌃" : "⌄"}</span></button>
     </div>
+  );
+}
+
+function SpeechLanguages({ language, t, change }: {
+  language: string;
+  t: Dictionary;
+  change: (language: string) => void;
+}) {
+  const selected = language === "auto" ? autoLanguages : language.split(",");
+  const other = !autoLanguages.includes(selected[0]);
+  const options = Object.entries(speechNames).filter(([id]) => !autoLanguages.includes(id))
+    .map(([value, label]) => ({ value, label }))
+    .sort((a, b) => a.label.localeCompare(b.label, frontendLanguage()));
+  return (
+    <details className="vi-languages">
+      <summary className="vi-tiny-language">
+        {t.general.speechLanguage}
+        <span>{selected.map(id => speechNames[id]).join(" + ")}</span>
+      </summary>
+      <p className="vi-language-hint">{t.tiny.auto}</p>
+      <div className="vi-language-choices" role="group" aria-label={t.general.speechLanguage}>
+        {autoLanguages.map(id => {
+          const checked = selected.includes(id);
+          return (
+            <label key={id}>
+              <input type="checkbox" checked={checked} disabled={checked && selected.length === 1}
+                onChange={() => {
+                  const next = autoLanguages.filter(code => code === id ? !checked : selected.includes(code));
+                  change(next.length === autoLanguages.length ? "auto" : next.join(","));
+                }} />
+              {speechNames[id]}
+            </label>
+          );
+        })}
+      </div>
+      <label className="vi-tiny-language">
+        {t.tiny.otherLanguage}
+        <select value={other ? language : ""} onChange={event => change(event.target.value)}>
+          <option value="" disabled>—</option>
+          {options.map(({ value, label }) => <option key={value} value={value}>{label}</option>)}
+        </select>
+      </label>
+    </details>
   );
 }
 
@@ -285,7 +328,7 @@ function TinySettings({ t, values, save }: {
   const allowed = whisperOptions(active);
   const keepWarm = place === "server" && values.tinyWarm !== false;
   const unavailable = hostId && !machines.some(item => item.id === hostId && item.online);
-  const options = Object.entries(speechNames).filter(([id]) => tiny || allowed.includes(id)).map(([value, label]) => ({ value, label }))
+  const options = Object.entries(speechNames).filter(([id]) => allowed.includes(id)).map(([value, label]) => ({ value, label }))
     .sort((a, b) => a.label.localeCompare(b.label, frontendLanguage()));
   return (
     <>
@@ -293,10 +336,11 @@ function TinySettings({ t, values, save }: {
         <ModelStatus key={JSON.stringify([target, language, keepWarm, values.tinyTerms, active])}
           active={active} open={open} toggle={() => setOpen(v => !v)}
           place={place} language={language} hostId={hostId} keepWarm={keepWarm} t={t} />
-        {(tiny || allowed.length > 0) && <label className="vi-tiny-language">
+        {tiny && <SpeechLanguages language={language} t={t} change={tinyLanguage => void save({ tinyLanguage })} />}
+        {!tiny && allowed.length > 0 && <label className="vi-tiny-language">
           {t.general.speechLanguage}
           <Select value={language} onChange={tinyLanguage => void save({ tinyLanguage })}
-            options={[{ value: "auto", label: tiny ? t.tiny.auto : t.hub.auto }, ...options]} />
+            options={[{ value: "auto", label: t.hub.auto }, ...options]} />
         </label>}
         <label className="vi-tiny-language">
           {t.tiny.location}

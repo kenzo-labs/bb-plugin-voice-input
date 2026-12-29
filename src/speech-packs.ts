@@ -80,10 +80,12 @@ export const speechPacks: SpeechPack[] = [
 
 const byLanguage = new Map(speechPacks.flatMap(pack => Object.keys(pack.names).map(tag => [tag, pack] as const)));
 export const speechNames = Object.assign({}, ...speechPacks.map(pack => pack.names)) as Record<string, string>;
-export const streamLanguages = ["auto", ...byLanguage.keys()] as [string, ...string[]];
+export const autoLanguages = ["ru", "en", "uk"];
+const pairs = ["ru,en", "ru,uk", "en,uk"];
+export const streamLanguages = ["auto", ...pairs, ...byLanguage.keys()] as [string, ...string[]];
 
 export function speechPack(language: string) {
-  if (language === "auto") return speechPacks[0];
+  if (language === "auto" || pairs.includes(language)) return speechPacks[0];
   const pack = byLanguage.get(language);
   if (!pack) throw new Error("Unsupported TinyASR language");
   return pack;

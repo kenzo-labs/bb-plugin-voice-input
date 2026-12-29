@@ -31,7 +31,8 @@ export const ru: Dictionary = {
     quality: "Ошибки",
   },
   tiny: {
-    auto: "Авто · EN, RU, UK",
+    auto: "Если выбрано несколько языков, язык определяется по началу записи.",
+    otherLanguage: "Другой язык",
     location: "Где распознавать",
     install: "Установить",
     installed: "Установлена",

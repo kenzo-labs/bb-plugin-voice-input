@@ -31,7 +31,8 @@ export const en: Dictionary = {
     quality: "Errors",
   },
   tiny: {
-    auto: "Auto · EN, RU, UK",
+    auto: "When several languages are selected, the opening speech determines the language.",
+    otherLanguage: "Other language",
     location: "Run on",
     install: "Install",
     installed: "Installed",

@@ -380,3 +380,31 @@ test("Model Hub distinguishes server and machine libraries and selects installed
   assert.equal(settings.tinyLanguage, "auto");
   assert.equal(slot.queryByText("Catalog"), null);
 });
+
+test("TinyASR limits detection to the checked languages and keeps one selected", async t => {
+  t.after(() => { cleanup(); resetDictationSettings(); });
+  const app = await loadPluginApp(() => import("../app.tsx"));
+  const section = app.settingsSections.find(item => item.id === "voice-input")!;
+  const settings = { tinyLanguage: "auto", streamModel: "tinyasr" };
+  const slot = renderSlot(section, {}, { pluginId: "voice-input", rpc: {
+    recorderSettings: () => ({ settings }),
+    tinyMachines: () => [],
+    tinyStream: () => ({ ready: true }),
+    updateSettings: patch => { Object.assign(settings, patch); return { saved: true }; },
+  } });
+  const summary = await slot.findByText("Русский + English + Українська");
+  await act(async () => fireEvent.click(summary));
+  const toggle = async (name: string) => {
+    await act(async () => fireEvent.click(slot.getByRole("checkbox", { name })));
+  };
+  await toggle("Українська");
+  assert.equal(settings.tinyLanguage, "ru,en");
+  assert.ok(slot.getByText("Русский + English"));
+  await toggle("English");
+  assert.equal(settings.tinyLanguage, "ru");
+  assert.equal((slot.getByRole("checkbox", { name: "Русский" }) as HTMLInputElement).disabled, true);
+  await toggle("Українська");
+  assert.equal(settings.tinyLanguage, "ru,uk");
+  await toggle("English");
+  assert.equal(settings.tinyLanguage, "auto");
+});

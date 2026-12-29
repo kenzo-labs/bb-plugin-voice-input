@@ -31,7 +31,8 @@ export const de: Dictionary = {
     quality: "Fehler",
   },
   tiny: {
-    auto: "Auto · EN, RU, UK",
+    auto: "Bei mehreren Sprachen entscheidet der Beginn der Aufnahme.",
+    otherLanguage: "Andere Sprache",
     location: "Ausführen auf",
     install: "Installieren",
     installed: "Installiert",

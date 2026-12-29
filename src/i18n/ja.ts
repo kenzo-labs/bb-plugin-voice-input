@@ -31,7 +31,8 @@ export const ja: Dictionary = {
     quality: "誤り率",
   },
   tiny: {
-    auto: "自動 · EN, RU, UK",
+    auto: "複数の言語を選んだ場合、録音の冒頭で言語を判定します。",
+    otherLanguage: "その他の言語",
     location: "実行先",
     install: "インストール",
     installed: "インストール済み",

@@ -43,7 +43,7 @@ fn main() -> io::Result<()> {
         let mut events = Vec::new();
         if session.is_none() {
             initial.extend(pcm);
-            if lang == "auto" {
+            if lang == "auto" || lang.contains(',') {
                 if !initial.iter().any(|v: &f32| v.abs() > 0.012) {
                     initial.clear();
                 }
@@ -57,9 +57,14 @@ fn main() -> io::Result<()> {
                     return out.flush();
                 }
                 let lid = tinyasr::lid::Model::from_bytes(&inflate(&args[4])).unwrap();
+                let allowed = if lang == "auto" {
+                    models.langs()
+                } else {
+                    lang.split(',').collect()
+                };
                 lang = lid
-                    .detect(&initial, &models.langs())
-                    .map_or("ru".into(), |(language, _)| language);
+                    .detect(&initial, &allowed)
+                    .map_or_else(|| allowed[0].to_owned(), |(language, _)| language);
             }
             let start = std::time::Instant::now();
             let opts = Options {

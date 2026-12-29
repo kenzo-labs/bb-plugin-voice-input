@@ -14,4 +14,4 @@ cp "$(dirname "$0")/tiny-native.rs" "$work/src/main.rs"
 RUSTFLAGS="-C target-cpu=native" cargo build --release --offline --manifest-path "$work/Cargo.toml" --bin tinyasr
 mkdir -p "$dest"
 install -m 755 "$work/target/release/tinyasr" "$dest/.tinyasr-new"
-mv "$dest/.tinyasr-new" "$dest/tinyasr-8bdecc4d"
+mv "$dest/.tinyasr-new" "$dest/tinyasr-8bdecc4d-v2"

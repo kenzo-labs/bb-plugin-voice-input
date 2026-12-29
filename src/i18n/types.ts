@@ -34,6 +34,7 @@ export type Dictionary = {
   };
   tiny: {
     auto: string;
+    otherLanguage: string;
     location: string;
     install: string;
     installed: string;

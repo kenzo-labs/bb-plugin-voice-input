@@ -18,6 +18,7 @@ export async function createTinyDecoder(language: string, [wasm, model, vad, lid
   type Update = { type: "eou" } | { type: "partial"; open: Word[]; tail: Word[] }
     | { type: "commit" | "replace"; words: Word[] };
 
+  const allowed = language === "auto" ? ["ru", "en", "uk"] : language.split(",");
   const { instance } = await WebAssembly.instantiate(wasm, { env: { now() { return performance.now() / 1000; } } });
   const api = instance.exports as Record<`tinyasr_${string}` | `tinylid_${string}`, (...args: number[]) => number> & { memory: WebAssembly.Memory };
   // Method syntax prevents the BB server bundler from inserting external
@@ -43,12 +44,12 @@ export async function createTinyDecoder(language: string, [wasm, model, vad, lid
       if (rc) throw new Error("Language detection failed");
       const scores = new Float32Array(api.memory.buffer, out, count).slice();
       api.tinylid_dealloc(out, count * 4);
-      let selected = "ru";
+      let selected = allowed[0];
       let best = 0;
       for (let i = 0; i < count; i++) {
         const buf = new Uint8Array(api.memory.buffer, api.tinylid_language(id, i));
         const tag = decoder.decode(buf.subarray(0, buf.indexOf(0)));
-        if (["en", "ru", "uk"].includes(tag) && scores[i] > best) {
+        if (allowed.includes(tag) && scores[i] > best) {
           best = scores[i];
           selected = tag;
         }
@@ -108,7 +109,7 @@ export async function createTinyDecoder(language: string, [wasm, model, vad, lid
   if (!handle) throw new Error("TinyASR model initialization failed");
 
   const decoder = new TextDecoder();
-  let session = language === "auto" ? 0 : open(language);
+  let session = allowed.length > 1 ? 0 : open(language);
   const initial = new Int16Array(16000);
   let length = 0;
   let started = false;

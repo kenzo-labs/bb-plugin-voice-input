@@ -77,3 +77,19 @@ test("every offered language resolves to its verified model and preserves its ma
   assert.throws(() => assetsFor("../other"));
   assert.equal(mergeSettings({ tinyPlace: "server" }).tinyWarm, true);
 });
+
+test("TinyASR accepts only supported language pairs and keeps the selected pack", async () => {
+  const { speechPack } = await import("../src/speech-packs.ts");
+  for (const tinyLanguage of ["ru,en", "ru,uk", "en,uk"]) {
+    const patch = sanitizePatch({ tinyLanguage });
+    assert.equal(patch.tinyLanguage, tinyLanguage);
+    assert.equal(speechPack(tinyLanguage), speechPack("auto"));
+    for (const tinyPlace of ["device", "server"]) {
+      publishDictationSettings({ ...mergeSettings(patch), tinyPlace });
+      assert.equal(getDictationSettings().fastFinish?.language, tinyLanguage);
+    }
+  }
+  for (const tinyLanguage of ["ru,ru", "ru,fr", "auto,en", "en,", ""]) {
+    assert.deepEqual(sanitizePatch({ tinyLanguage }), {});
+  }
+});

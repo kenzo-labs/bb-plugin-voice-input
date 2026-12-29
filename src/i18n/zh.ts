@@ -31,7 +31,8 @@ export const zh: Dictionary = {
     quality: "错误率",
   },
   tiny: {
-    auto: "自动 · EN, RU, UK",
+    auto: "选择多种语言时，将根据录音开头的语音识别语言。",
+    otherLanguage: "其他语言",
     location: "运行位置",
     install: "安装",
     installed: "已安装",

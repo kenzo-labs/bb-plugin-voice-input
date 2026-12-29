@@ -41,7 +41,9 @@ const bytes = workerData.paths.map((path, i) => {
 // Choose a runtime before capturing the first sample. Never switch mid-session.
 function openDecoder(dir: string, paths: string[], language: string, terms: boolean,
   onText: (text: string) => void, stop: () => void, model?: Entry) {
-  const native = join(dir, "tinyasr-8bdecc4d");
+  // Older binaries only accept a single tag or unrestricted auto.
+  const current = join(dir, "tinyasr-8bdecc4d-v2");
+  const native = language.includes(",") || existsSync(current) ? current : join(dir, "tinyasr-8bdecc4d");
   if (!model && (process.platform !== "linux" || !existsSync(native))) {
     const worker = new Worker(source, { eval: true, workerData: { paths, language, terms } });
     worker.on("error", stop);
