@@ -12,7 +12,16 @@ export function mountRecorderLifecycle({ signal }: { signal?: AbortSignal } = {}
   const disposeInterceptor = mountVoiceInputInterceptor({ signal: controller.signal });
   let disposeFold: (() => void) | undefined;
   const syncFold = () => {
-    if (getDictationSettings().autoCollapse) {
+    // BB may focus an empty editor before the first settings response arrives.
+    const settings = getDictationSettings();
+    let enabled = settings.autoCollapse;
+    try {
+      const key = "kenzo-voice.autoCollapse";
+      if (!settings.ready) enabled = window.localStorage.getItem(key) === "1";
+      else if (enabled) window.localStorage.setItem(key, "1");
+      else window.localStorage.removeItem(key);
+    } catch { /* Storage is optional. Confirmed settings still work. */ }
+    if (enabled) {
       disposeFold ??= mountComposerFold(document, globalVoiceSession);
     } else {
       disposeFold?.();

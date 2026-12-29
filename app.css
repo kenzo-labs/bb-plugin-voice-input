@@ -426,3 +426,119 @@ body > #bb-voice-active-bar {
     overflow-wrap: anywhere;
   }
 }
+
+/* BB measures the follow-up footer before TipTap mounts. Reserve the final
+   height then, or the scroll spacer keeps the expanded height for a frame. */
+[data-vi-fold] [data-follow-up-composer-expanded]:not(:has([data-vi-interacted], #bb-voice-active-bar, [data-promptbox-attachment], [aria-expanded="true"])) {
+  &:not(:has(.tiptap)) {
+    height: 50px;
+    overflow: clip;
+  }
+  /* Leave the native arrow mounted until BB finishes autofocus. */
+  &:has(.tiptap .is-editor-empty):has([aria-label="Collapse prompt box"]) {
+    & > [data-follow-up-composer-footer] { display: none; }
+    & [data-promptbox-main] {
+      display: flex;
+      align-items: center;
+      height: 48px;
+      & [data-promptbox-input-region] { flex: 1; min-width: 0; }
+      & [aria-label="Collapse prompt box"] { visibility: hidden; }
+      & [data-promptbox-editor-scroll] {
+        height: 48px !important;
+        min-height: 48px !important;
+        padding: 0 8px 0 16px;
+        overflow: hidden;
+      }
+      & [data-promptbox-editor-content] { display: flex; align-items: center; }
+      & .tiptap { min-height: 0; width: 100%; }
+      & .is-editor-empty::before { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; max-width: 100%; }
+      & [data-promptbox-action-row] { flex-wrap: nowrap; padding: 0 8px 0 0; }
+      & [data-promptbox-action-row] > [data-promptbox-expanded-only] { display: none; }
+    }
+  }
+}
+
+/* On a cold reload BB may have cached the expanded height before the
+   plugin loaded. Do not animate back through it after the first collapse. */
+[data-vi-fold] [data-follow-up-composer] [data-promptbox-compact]:has(.tiptap .is-editor-empty):not([data-vi-interacted], :has(#bb-voice-active-bar, [data-promptbox-attachment], [aria-expanded="true"])) {
+  height: 50px !important;
+  transition: none;
+}
+
+/* New chat has no native arrow. Keep BB's two rows mounted and slide the
+   controls over the empty editor so the same transition runs in reverse. */
+[data-vi-fold] [data-promptbox]:has(#root-compose-prompt):not([data-promptbox-compact], :has([aria-label="Collapse prompt box"])) {
+  & [data-promptbox-action-row] { min-height: 48px; }
+  &:not([data-vi-open]) [data-promptbox-action-row]:has(#bb-voice-active-bar) { padding-block: 0; }
+  & [data-promptbox-action-row] > [data-promptbox-expanded-only] { transition: none; }
+  & [data-promptbox-input-region] { height: calc-size(auto, size); }
+  &:not(:has(#bb-voice-active-bar, [data-promptbox-attachment])) [data-promptbox-input-region]:has(.tiptap .is-editor-empty) {
+    height: 80px;
+    overflow: clip;
+  }
+  @media (prefers-reduced-motion: no-preference) {
+    &[data-vi-interacted] {
+      --vi-slide: 140ms cubic-bezier(0.16, 1, 0.3, 1);
+      & [data-promptbox-input-region] {
+        transition: height var(--vi-slide), margin-bottom var(--vi-slide), opacity 100ms ease-out;
+      }
+      & [data-promptbox-action-row] { transition: padding var(--vi-slide); }
+      & [data-promptbox-action-row] > [data-promptbox-expanded-only] {
+        transition: opacity 90ms ease-out 35ms, visibility 90ms;
+      }
+      &:not([data-vi-open]) [data-promptbox-action-row] > [data-promptbox-expanded-only] {
+        transition: opacity 55ms ease-out, visibility 55ms;
+      }
+    }
+  }
+
+  &:not([data-vi-open], :has(#bb-voice-active-bar, [data-promptbox-attachment], [aria-expanded="true"]))
+    [data-promptbox-main]:has(.tiptap .is-editor-empty):has([data-promptbox-action-row]) {
+    & [data-promptbox-input-region] {
+      height: 48px;
+      margin-bottom: -48px;
+    }
+    & [data-promptbox-editor-scroll] {
+      padding-inline-end: 108px;
+      min-height: 48px !important;
+    }
+    & .is-editor-empty::before {
+      position: absolute;
+      inset-inline-start: 0;
+      height: auto;
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+      max-width: 100%;
+    }
+    & [data-promptbox-action-row] {
+      padding-block: 0;
+      pointer-events: none;
+    }
+    & [data-promptbox-action-row] > [data-promptbox-expanded-only] {
+      opacity: 0;
+      visibility: hidden;
+    }
+    & [data-promptbox-action-row] > [data-promptbox-standard-actions]:not([data-promptbox-expanded-only]) {
+      pointer-events: auto;
+    }
+  }
+}
+/* Keep the controls at the bottom. Make room for text on the first partial
+   instead of opening a blank editor while the microphone starts. */
+[data-vi-fold] [data-promptbox]:not([data-vi-open], :has([data-promptbox-attachment]))
+  [data-promptbox-main]:has(#bb-voice-active-bar) [data-promptbox-input-region] {
+  height: calc-size(auto, size);
+  overflow: hidden;
+  & [data-promptbox-editor-scroll] { min-height: 48px !important; }
+  &:has(.tiptap .is-editor-empty) { height: 0; opacity: 0; pointer-events: none; }
+}
+@media (prefers-reduced-motion: no-preference) {
+  [data-vi-fold] [data-promptbox]:not(:has(#root-compose-prompt)) [data-promptbox-main]:has(#bb-voice-active-bar) [data-promptbox-input-region] {
+    transition: height 180ms cubic-bezier(0.16, 1, 0.3, 1), opacity 180ms ease-out;
+  }
+  [data-vi-fold] #bb-voice-center-wrap canvas {
+    transition: opacity 140ms ease-out;
+  }
+  [data-vi-fold] #bb-voice-active-bar:not([data-phase="recording"]) canvas { opacity: 0; }
+}

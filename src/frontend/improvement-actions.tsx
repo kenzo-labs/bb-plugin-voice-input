@@ -84,6 +84,9 @@ export function ImprovementAction() {
 export function ImprovementBanner() {
   const { composer, entry, t, enabled } = useImprovement();
   const anchorRef = useRef<HTMLSpanElement>(null);
+  useEffect(() => {
+    anchorRef.current?.dispatchEvent(new Event("vi-composer-mounted", { bubbles: true }));
+  }, [composer.key]);
   const compact = composer.layout === "compact";
   const visible = Boolean(enabled && entry && (entry.status !== "idle" || entry.error || compact));
   // Баннер остаётся смонтированным и в свёрнутом (compact) режиме поля ввода, когда BB
