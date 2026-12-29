@@ -2,78 +2,29 @@
 
 # Getting Started
 
-Installing the plugin, choosing the voice service, preparing a recognition engine and checking that everything works.
-
-## Requirements
-
-| What | Where | Why |
-|------|-------|-----|
-| BB `>=0.48.1` and Plugin SDK `>=0.6.104` | BB server | the plugin does not start on older versions |
-| Node.js and npm | the machine that builds the plugin | building and installing from source |
-| Python 3 and `ffmpeg` | recognition machine | only for the local engines Whisper and GigaAM |
-| macOS on Apple Silicon | recognition machine | only for Whisper (`mlx-whisper`) |
-| Provider API key | Env Catalog, plugin settings or an environment variable | only for the cloud engines Groq, OpenAI, Google |
-
-The **recognition machine** is a machine connected to BB (BB host) where recognition runs. It can be the BB server machine itself or any other one. How it is chosen is described in [Configuration](configuration.md#recognition-machine).
-
 ## Installation
 
-1. Install dependencies and build the plugin. `npm run build` first embeds the files from `python/`, then calls `bb plugin build`:
-
-   ```sh
-   npm ci
-   npm run build
-   ```
-
-2. Install the plugin into BB and select it as the voice service:
-
-   ```sh
-   bb plugin install .
-   bb settings ai-services set voice kenzo-voice
-   ```
-
-3. Pick an engine on the **Kenzo Voice** plugin page in BB or from the terminal.
-
-### Option A: cloud engine
-
-Set the engine and the key on the plugin page (the cloud providers tab). Nothing needs to be installed on the machine.
-
-If the key comes from Env Catalog, the BB server calls the provider itself. Cloud dictation then works even when the recognition machine is offline.
-
-### Option B: local engine
-
-Install the engine on the recognition machine and download the model in advance, so the first dictation does not wait for the download:
+Use BB 0.48.1 or later and Plugin SDK 0.6.104 or later. Disable any other plugin that handles the BB microphone. From the project folder run the following commands.
 
 ```sh
-bb kenzo-voice setup whisper
-bb kenzo-voice download whisper
+npm ci
+npm run build
+bb plugin install .
 ```
 
-`setup` installs the engine's Python packages into a separate virtual environment. A ready engine does not mean the model is already downloaded: without `download`, the model is fetched on the first recognition.
-
-For another machine, add `--machine <name>`.
+Open **Settings → Kenzo Voice** and choose one TinyASR location. **On device** processes speech in the browser. **BB server** streams audio to your BB instance. The first use downloads about 40 MB to the chosen location.
 
 ## Verify
 
-1. Check the state of the machine and the engine:
+1. Tap the BB microphone and grant microphone access.
+2. Dictate a sentence. With live text enabled, words appear directly in the editor.
+3. Tap ✓ to edit the draft. During dictation, ↵ finishes and sends in one tap, and × cancels.
 
-   ```sh
-   bb kenzo-voice status
-   ```
-
-   The output should list the Python and `ffmpeg` paths (for local engines) and the selected engine with its readiness status.
-
-2. Open the **Kenzo Voice** plugin page in BB: it shows the machine, the engines and the settings.
-3. Dictate a short phrase in a BB chat (the microphone button, or right Option on macOS / right Ctrl on Windows). The text should appear in the draft of the chat where recording started.
-4. Look at the recent transcripts:
-
-   ```sh
-   bb kenzo-voice history 5
-   ```
+The separate BB voice service and its [CLI](cli.md) handle audio files. Microphone dictation needs no file engine, API key or voice service change.
 
 ## Rollback
 
-1. Disable Kenzo Voice with `bb plugin disable kenzo-voice`, enable your previous plugin and restore the previous voice service with `bb settings ai-services set voice <previous-service-id>`.
+1. Disable Kenzo Voice with `bb plugin disable kenzo-voice`, enable your previous plugin and, if you changed it, restore the previous voice service with `bb settings ai-services set voice <previous-service-id>`.
 2. Install the previous plugin version with the usual `bb plugin install <path>`. The repository has no separate uninstall or version-pinning script.
 3. Do not delete the plugin data folder on the recognition machine until you have moved the recordings, history and keys: it is not part of the built package.
 

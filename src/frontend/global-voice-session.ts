@@ -378,6 +378,7 @@ export class GlobalVoiceSession {
 
       const settings = this.recordingSettings = getDictationSettings();
       this.mediaStream = stream;
+      if (!this.transcribeFn && !settings.fastFinish) throw new Error(words().tiny.interrupted);
       this.mimeType = resolveAudioMimeType();
 
       try {
@@ -398,7 +399,7 @@ export class GlobalVoiceSession {
           this.analyser = analyser;
           this.timeData = new Uint8Array(new ArrayBuffer(analyser.fftSize));
           this.frequencyData = new Uint8Array(new ArrayBuffer(analyser.frequencyBinCount));
-          if (!this.transcribeFn && (settings.livePreview || settings.fastFinish)) {
+          if (!this.transcribeFn && settings.fastFinish) {
             this.stopPreview = monitorSpeech(audioCtx, source, (preview) => {
               if (generation === this.recordingGeneration && this.snapshot.state === "recording") {
                 if (settings.livePreview) {

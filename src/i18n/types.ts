@@ -11,10 +11,13 @@ export type Dictionary = {
     engine: string;
     device: string;
     server: string;
-    location: string;
+    controls: string;
+    text: string;
+    interface: string;
+    vocabularyHint: string;
+    sendHint: string;
     terms: string;
     examples: string;
-    hint: string;
     interrupted: string;
   };
   engines: {

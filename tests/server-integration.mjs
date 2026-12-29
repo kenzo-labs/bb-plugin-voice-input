@@ -291,3 +291,17 @@ test("bundled TinyASR worker accepts PCM and finalizes without a recognition mac
     await rm(dataDir, { recursive: true, force: true });
   }
 });
+
+test("switching TinyASR location and reading settings never probes the file engine", async () => {
+  await withServer(async ({ harness, calls }) => {
+    for (const tinyPlace of ["server", "device"]) {
+      await harness.behavior.callRpc("updateSettings", { streamModel: "tinyasr", tinyPlace });
+      const { settings } = await harness.behavior.callRpc("recorderSettings", null);
+      assert.equal(settings.tinyPlace, tinyPlace);
+      assert.equal(settings.streamModel, "tinyasr");
+      assert.equal(settings.livePreview, false);
+      assert.equal(settings.engine, "whisper");
+    }
+    assert.equal(calls.length, 0);
+  }, { streamModel: "", livePreview: false });
+});

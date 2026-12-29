@@ -16,7 +16,9 @@ test("unknown settings do not enable manual editing", () => {
 test("legacy confirmed settings keep automatic editing", () => {
   publishDictationSettings({ aiPassEnabled: true });
   assert.deepEqual(getDictationSettings(), {
-    livePreview: false, aiPassEnabled: true, aiPassTrigger: "automatic", aiPassMode: "terms", ready: true,
+    livePreview: true, previewLanguage: "auto",
+    fastFinish: { fillers: true, quotes: true, language: "auto", place: "device", terms: true, vocabulary: [] },
+    aiPassEnabled: true, aiPassTrigger: "automatic", aiPassMode: "terms", ready: true,
     showDictationConfirmation: true, showDictationErrors: true,
   });
   assert.equal(manualEditingEnabled(), false);
@@ -41,11 +43,11 @@ test("confirmed publications advance revisions and notify listeners", () => {
   assert.equal(calls, 1);
 });
 
-test("selecting a file engine does not start TinyASR", () => {
+test("old file engine selections migrate to device dictation", () => {
   for (const engine of ["whisper", "gigaam", "openai"]) {
     publishDictationSettings({ engine, streamModel: "", tinyLanguage: "uk" });
-    assert.equal(getDictationSettings().previewLanguage, undefined);
-    assert.equal(getDictationSettings().fastFinish, undefined);
+    assert.equal(getDictationSettings().previewLanguage, "uk");
+    assert.equal(getDictationSettings().fastFinish?.place, "device");
   }
 });
 

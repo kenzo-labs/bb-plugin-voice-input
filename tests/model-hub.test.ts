@@ -1,8 +1,7 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { mergeSettings, sanitizePatch } from "../src/settings-store.ts";
-import { getDictationSettings, publishDictationSettings } from "../src/frontend/dictation-settings.ts";
-import { formatTerms } from "../src/frontend/dictation-settings.ts";
+import { formatTerms, getDictationSettings, publishDictationSettings } from "../src/frontend/dictation-settings.ts";
 import { modelPatch, models } from "../src/model-hub.ts";
 import { tinyStreamSession } from "../src/frontend/tiny-stream.ts";
 
@@ -13,20 +12,20 @@ test("TinyASR stays selected through auto language, history and vocabulary chang
   publishDictationSettings({ ...values, ...patch });
   assert.equal(getDictationSettings().previewLanguage, "auto");
   assert.equal(getDictationSettings().fastFinish?.place, "server");
-  assert.equal(mergeSettings({engine:"groq",tinyEnabled:true,fastFinish:true}).streamModel, "");
 });
 
-
-test("every model switch selects a single path and preserves the file engine for streams", () => {
-  for (const model of models) {
-    const patch = sanitizePatch(modelPatch(model.id));
-    if (model.kind === "stream") {
-      assert.equal(patch.streamModel, model.id);
-      assert.equal(patch.engine, undefined);
-    } else {
-      assert.equal(patch.streamModel, "");
-      assert.equal(patch.engine, model.id);
-      assert.equal(patch.livePreview, false);
+test("only TinyASR device and server are selectable, independently of file settings", () => {
+  assert.deepEqual(models.map(m => [m.title, m.place]), [["TinyASR", "device"], ["TinyASR", "server"]]);
+  for (const engine of ["whisper", "gigaam", "openai", "google", "groq"]) {
+    const legacy = mergeSettings({ engine, streamModel: "", livePreview: false, tinyLanguage: "uk" });
+    assert.equal(legacy.streamModel, "tinyasr");
+    for (const model of models) {
+      const next = mergeSettings({ ...legacy, ...sanitizePatch(modelPatch(model)) });
+      assert.equal(next.engine, engine);
+      assert.equal(next.livePreview, false);
+      assert.equal(next.tinyLanguage, "uk");
+      publishDictationSettings(next);
+      assert.equal(getDictationSettings().fastFinish?.place, model.place);
     }
   }
 });

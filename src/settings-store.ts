@@ -79,7 +79,7 @@ export const storedSettingsSchema = z
     spaceHoldDelayMs: z.number().int().min(150).max(1000),
     spaceEnterSend: z.boolean(),
     livePreview: z.boolean(),
-    streamModel: z.enum(["", ...streamIds]),
+    streamModel: z.enum(streamIds),
     tinyLanguage: z.enum(streamLanguages),
     tinyPlace: z.enum(streamPlaces),
     tinyTerms: z.boolean(),
@@ -146,7 +146,7 @@ export const DEFAULT_SETTINGS: StoredSettings = {
     spaceHoldDelayMs: 300,
     spaceEnterSend: false,
     livePreview: true,
-    streamModel: "",
+    streamModel: streamIds[0],
     tinyLanguage: "auto",
     tinyPlace: "device",
     tinyTerms: true,
@@ -181,12 +181,8 @@ export function mergeSettings(stored: unknown): StoredSettings {
       result[key] = source[key];
     }
   }
-  if (!("streamModel" in source) && source.fastFinish === true && source.tinyEnabled !== false &&
-      source.livePreview !== false && (result.engine === "whisper" || result.engine === "gigaam")) {
-    result.streamModel = "tinyasr";
-    if (source.tinyLanguage === "inherit" && (result.language === "ru" || result.language === "en")) {
-      result.tinyLanguage = result.language;
-    }
+  if (source.tinyLanguage === "inherit" && (result.language === "ru" || result.language === "en")) {
+    result.tinyLanguage = result.language;
   }
   return result as StoredSettings;
 }

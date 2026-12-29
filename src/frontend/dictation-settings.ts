@@ -1,6 +1,6 @@
 import { parseVocabulary } from "../vocabulary.ts";
 import { repairTerms } from "../term-repair.ts";
-import { tinyModel, type StreamPlace } from "../model-hub.ts";
+import { models, type StreamPlace } from "../model-hub.ts";
 
 export type DictationSettings = {
   livePreview: boolean;
@@ -41,12 +41,9 @@ export function subscribeDictationSettings(listener: () => void) {
 }
 
 export function tinyOptions(settings: Record<string, unknown>) {
-  const local = settings.engine === "whisper" || settings.engine === "gigaam";
-  const active = settings.streamModel === tinyModel.id;
-  const code = settings.tinyLanguage;
-  const language = code === "ru" || code === "en" || code === "uk" ? code : "auto";
-  const place: StreamPlace = settings.tinyPlace === "server" ? "server" : "device";
-  return { local, active, language, place };
+  const model = models.find(item => item.place === settings.tinyPlace) ?? models[0];
+  const language = model.languages.find(code => code === settings.tinyLanguage) ?? "auto";
+  return { model, language, place: model.place };
 }
 
 export function formatTerms(text: string, options: NonNullable<DictationSettings["fastFinish"]>) {
@@ -72,16 +69,16 @@ export function publishDictationSettings(settings: Record<string, unknown>) {
   editorSignature = signature;
   const nextThreadContext = settings.aiPassThreadContext === true;
   const nextContextDraft = settings.aiPassContextDraft !== false;
-  const { active, language, place } = tinyOptions(settings);
+  const { language, place } = tinyOptions(settings);
   const next = {
-    ...(active ? { fastFinish: {
+    fastFinish: {
       fillers: settings.cleanupFillers !== false,
       quotes: settings.cleanupQuotes !== false,
       language, place, terms: settings.tinyTerms !== false,
       vocabulary: settings.vocabularyRepair === false ? [] : parseVocabulary(String(settings.vocabulary ?? "")),
-    } } : {}),
-    ...(active ? { previewLanguage: language } : {}),
-    livePreview: settings.livePreview !== false && (active || settings.engine === "whisper" || settings.engine === "gigaam"),
+    },
+    previewLanguage: language,
+    livePreview: settings.livePreview !== false,
     aiPassEnabled: settings.aiPassEnabled === true,
     aiPassTrigger: settings.aiPassTrigger === "manual" ? "manual" : "automatic",
     aiPassMode: settings.aiPassMode === "intent" ? "intent" : "terms",

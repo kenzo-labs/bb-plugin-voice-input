@@ -68,12 +68,12 @@ bb-plugin-voice-input/
 ## From Recording to Draft
 
 1. The browser starts recording on the microphone button or the hotkey and remembers the composer where it started.
-2. For TinyASR the browser sends 16 kHz PCM to one worker on the selected device or BB server. The worker flushes its pending words on stop and the browser applies vocabulary and cleanup before step 5. For batch engines the audio is encoded as base64 and sent to the server: through the BB voice service `kenzo-voice` or the fallback `transcribeAudio` RPC request.
-3. The server picks the path:
-   - a cloud engine, a key from Env Catalog and no environment variable set — the server recognizes it itself via `src/pipeline.ts`;
-   - otherwise — it calls `transcribeDirect` on the recognition machine.
-4. The machine saves the recording (if enabled), recognizes it in the cloud or with the local daemon and processes the text: vocabulary, cleanup, AI pass. Then it writes the history and deletes old recordings.
-5. The text returns to the browser and is inserted into the original composer; when the conditions are met, the message is sent automatically.
+2. The browser streams 16 kHz PCM to one TinyASR worker on the selected device or BB server. Live words appear at the captured selection.
+3. The worker flushes its pending words on stop. The browser applies vocabulary and cleanup to the transcript. The send action submits the original composer once. The draft action leaves it editable. Cancel restores the original content.
+
+## File transcription
+
+BB voice service requests use a separate path. For a cloud engine with an Env Catalog key and no environment override, the server runs `src/pipeline.ts`. Otherwise the recognition machine runs `transcribeDirect`, applies the file engine's processing and manages file history.
 
 ## Local Daemon
 
@@ -102,4 +102,4 @@ Loading a model cold takes tens of seconds, so recognition is done by a daemon r
 
 ### Dictation model registry
 
-`src/model-hub.ts` defines the settings list and how a selection maps to persisted settings. For a new batch engine register its contract and backend, add its entry and localized labels, and test the switch from a stream. A new streaming runtime needs its own adapter for ordered PCM, finish and cancellation. The browser and portable server runtime share a WASM decoder. On Linux, an optional native worker uses the same pinned upstream revision and weights. Run `scripts/build-tiny-native.sh /path/to/plugins/kenzo-voice/tinyasr` with Rust, curl and gzip on the BB server to install it in the model cache. The server picks the runtime before the first frame and keeps it until finish or cancellation. Run `TINYASR_CACHE=/path/to/cache npm run test:server` after building to exercise the packaged worker with verified model assets.
+`src/model-hub.ts` defines the settings list and how a selection maps to persisted settings. Each row selects one model and location. The recording settings endpoint loads the list without probing the file engine. A new streaming runtime needs its own adapter for ordered PCM, finish and cancellation. The browser and portable server runtime share a WASM decoder. On Linux, an optional native worker uses the same pinned upstream revision and weights. Run `scripts/build-tiny-native.sh /path/to/plugins/kenzo-voice/tinyasr` with Rust, curl and gzip on the BB server to install it in the model cache. The server picks the runtime before the first frame and keeps it until finish or cancellation. Run `TINYASR_CACHE=/path/to/cache npm run test:server` after building to exercise the packaged worker with verified model assets.

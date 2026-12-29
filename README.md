@@ -2,9 +2,9 @@
 
 Kenzo Labs fork of [BB Voice Input by Kirill Vechkasov](https://github.com/VKirill/bb-plugin-voice-input) with a compact recorder and live text inspired by Parakeet Live.
 
-Dictation updates the BB editor directly at the captured selection. The editor locks while provisional words are visible. Tap ↑ while speaking to send the final transcript, or tap the waveform to keep it as a draft. Cancel leaves the draft unchanged.
+Dictation updates the BB editor directly at the captured selection. The editor locks while provisional words are visible. Tap ↵ while speaking to send the final transcript, or ✓ to keep it as a draft. The centered waveform responds to your voice. Cancel leaves the draft unchanged.
 
-**General → Dictation model** lists TinyASR, Whisper, GigaAM, Groq, OpenAI and Google. Select TinyASR for streaming. Choose **On device** to keep speech in the browser or **BB server** to send mono PCM to your BB instance. Both use a single session for live text and final words. The file transcription service keeps its separate engine. Incomplete streams never trigger a second engine or automatic submission.
+**Kenzo Voice → Dictation model** lists the two TinyASR locations. Choose **On device** to keep speech in the browser or **BB server** to send mono PCM to your BB instance. Both use a single session for live text and final words. The file transcription service keeps its separate engine. Incomplete streams never trigger a second engine or automatic submission.
 
 On first use the selected location downloads about 40 MB from a [pinned TinyASR revision](https://github.com/dkaraush/tinyasr/tree/8bdecc4d2bdd3eb53f3c7961372f8b102ea86dd0), including TinyASR (GPL-3.0-or-later), TinyLID and [Silero VAD](https://github.com/snakers4/silero-vad) (MIT). Only static files are requested from GitHub. Downloads are verified and cached. Auto selects Russian, English or Ukrainian once from the opening speech. Optional term corrections normalize BB and LLM and respect the vocabulary. TinyASR skips audio history and automatic AI editing.
 
@@ -18,32 +18,11 @@ Disable any other microphone interceptor first. The original Voice Input keeps i
 npm ci
 npm run build
 bb plugin install .
-bb settings ai-services set voice kenzo-voice
-bb kenzo-voice setup
-bb kenzo-voice status
 ```
 
-Local engines need Python 3 and `ffmpeg` on the recognition machine. Cloud engines need a provider key. See [Getting started](docs/getting-started.md) for details.
+Open **Settings → Kenzo Voice**. Select the device or BB server and tap the microphone in the composer. The model downloads on first use. A long press of right Option on macOS or right Ctrl on Windows also starts dictation.
 
-## Key Features
-
-- **Five engines** — Whisper (MLX) and GigaAM v3 locally, on the selected BB machine; Groq, OpenAI and Google in the cloud.
-- **Pick the machine** — recognition runs on any connected BB machine. With a key from Env Catalog, cloud dictation runs on the BB server even when that machine is offline.
-- **Term vocabulary** — garbled names are repaired by matching consonant skeletons, so "Mail X" becomes MLX.
-- **Optional AI pass** — strict term repair or contextual editing, automatic or on demand with **Improve / Undo** (`Mod+Shift+U`).
-- **Safe dictation** — text goes to the composer where recording started. Tap Send on the recording bar to queue an unchanged draft, or enable automatic sending.
-- **Failed recording recovery** — retry or download a failed recording from its original composer without recording it again.
-- **Eight interface languages** — English, Russian, Portuguese, Spanish, German, French, Chinese and Japanese.
-
-## Example
-
-Hold the hotkey (right Option on macOS, right Ctrl on Windows), speak, release. Or work from the terminal:
-
-```sh
-bb kenzo-voice config engine groq      # switch to a cloud engine
-bb kenzo-voice download whisper        # fetch a local model in advance
-bb kenzo-voice history 5               # last five transcripts
-```
+**Shortcuts and sending**, **Vocabulary and text** and **Interface** contain optional preferences. File transcription and its CLI are separate from these microphone controls.
 
 ## Documentation
 

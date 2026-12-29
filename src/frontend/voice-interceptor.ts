@@ -277,7 +277,7 @@ const BAR_GAP = 2;
 const BAR_PITCH = BAR_WIDTH + BAR_GAP;
 
 const CHECK_SVG = `<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round"><path d="M20 6L9 17l-5-5"/></svg>`;
-const SEND_SVG = `<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><path d="M12 19V5"/><path d="M5 12l7-7 7 7"/></svg>`;
+const SEND_SVG = `<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M20 3v3c0 7-5 12-13 12H3m4-4-4 4 4 4"/></svg>`;
 const SPINNER_SVG = `<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" style="animation:bb-voice-spin 0.9s linear infinite;"><path d="M12 2v4m0 12v4M4.93 4.93l2.83 2.83m8.48 8.48l2.83 2.83M2 12h4m12 0h4M4.93 19.07l2.83-2.83m8.48-8.48l2.83-2.83"/></svg>`;
 
 function ensureVoiceStyles() {
@@ -409,8 +409,7 @@ export function mountVoiceInputInterceptor({ signal }: { signal?: AbortSignal } 
   let cssHeight = 0;
   let dpr = 1;
   let cachedCtx: CanvasRenderingContext2D | null = null;
-  let frameCount = 0;
-  const bars: number[] = [];
+
 
   const updateCanvasDimensions = () => {
     if (!canvasElement) return;
@@ -710,7 +709,6 @@ export function mountVoiceInputInterceptor({ signal }: { signal?: AbortSignal } 
   const createBarElement = () => {
     const bar = document.createElement("div");
     bar.id = "bb-voice-active-bar";
-    bars.length = 0;
     bar.setAttribute("data-bb-ru-skip", "");
 
     // Кнопка отмены [ X ]
@@ -739,7 +737,7 @@ export function mountVoiceInputInterceptor({ signal }: { signal?: AbortSignal } 
     cancelBtnElement = cancelBtn;
     bar.appendChild(cancelBtn);
 
-    // Центр: волна + таймер + бейдж
+    // The meter is visual only. Keep both actions in the native send corner.
     const center = document.createElement("div");
     center.id = "bb-voice-center-wrap";
 
@@ -747,8 +745,8 @@ export function mountVoiceInputInterceptor({ signal }: { signal?: AbortSignal } 
     const stopBtn = document.createElement("button");
     stopBtn.id = "bb-voice-stop-btn";
     stopBtn.type = "button";
-    stopBtn.appendChild(canvasElement);
-    center.appendChild(stopBtn);
+    canvasElement.setAttribute("aria-hidden", "true");
+    center.appendChild(canvasElement);
 
     if (typeof ResizeObserver !== "undefined") {
       resizeObserver = new ResizeObserver(() => {
@@ -765,10 +763,8 @@ export function mountVoiceInputInterceptor({ signal }: { signal?: AbortSignal } 
 
     timerElement = document.createElement("span");
     timerElement.id = "bb-voice-clock";
-    stopBtn.appendChild(timerElement);
-    const check = document.createElement("span");
-    check.innerHTML = CHECK_SVG;
-    stopBtn.appendChild(check);
+    bar.appendChild(timerElement);
+    stopBtn.innerHTML = CHECK_SVG;
 
     const badge = document.createElement("button");
     badge.type = "button";
@@ -789,9 +785,9 @@ export function mountVoiceInputInterceptor({ signal }: { signal?: AbortSignal } 
       }
     };
     badgeElement = badge;
-    center.appendChild(badgeElement);
-
+    bar.appendChild(badgeElement);
     bar.appendChild(center);
+    bar.appendChild(stopBtn);
 
     const confirmBtn = document.createElement("button");
     confirmBtn.id = "bb-voice-confirm-btn";
@@ -1027,50 +1023,38 @@ export function mountVoiceInputInterceptor({ signal }: { signal?: AbortSignal } 
     if (animationFrameId !== null) return;
 
     const reduceMotion = window.matchMedia?.("(prefers-reduced-motion: reduce)")?.matches;
-    const tick = () => {
+    let level = 0;
+    let lastFrame = 0;
+    const tick = (now: number) => {
       const snapshot = globalVoiceSession.getSnapshot();
       if (snapshot.state === "idle") {
         animationFrameId = null;
         return;
       }
 
-      if (canvasElement && cssWidth > 0 && cssHeight > 0) {
-        if (!cachedCtx) {
-          cachedCtx = canvasElement.getContext("2d");
+      if (cachedCtx && cssWidth > 0 && cssHeight > 0 && now - lastFrame >= 30) {
+        lastFrame = now;
+        const recording = snapshot.state === "recording";
+        const amplitude = recording ? globalVoiceSession.getAudioAmplitude() : 0;
+        level += (amplitude - level) * (amplitude > level ? .7 : .23);
+        const phase = reduceMotion ? 0 : now / 220;
+        const strength = reduceMotion ? .42 : Math.min(1, .14 + level * 1.35);
+        const midY = cssHeight / 2;
+        const radius = Math.max(1, Math.floor((cssWidth - BAR_WIDTH) / (2 * BAR_PITCH)));
+        cachedCtx.clearRect(0, 0, cssWidth, cssHeight);
+        cachedCtx.lineCap = "round";
+        cachedCtx.lineWidth = BAR_WIDTH;
+        cachedCtx.strokeStyle = "#eb365e";
+        cachedCtx.beginPath();
+        for (let i = -radius; i <= radius; i++) {
+          const x = cssWidth / 2 + i * BAR_PITCH;
+          const envelope = Math.cos(i / radius * Math.PI / 2);
+          const pulse = .65 + .22 * Math.sin(phase - Math.abs(i) * .75) + .13 * Math.cos(i * 2.4 + phase);
+          const half = .45 + (midY - 2) * envelope * strength * pulse;
+          cachedCtx.moveTo(x, midY - half);
+          cachedCtx.lineTo(x, midY + half);
         }
-        if (cachedCtx) {
-          frameCount++;
-          // Сэмплируем амплитуду каждые 2 кадра (30 FPS) для равномерного спокойного движения
-          if (frameCount % 2 === 0) {
-            const amp = snapshot.state === "recording" ? globalVoiceSession.getAudioAmplitude() : 0.05;
-            bars.push(amp);
-            if (bars.length > 500) {
-              bars.shift();
-            }
-          }
-
-          cachedCtx.clearRect(0, 0, cssWidth, cssHeight);
-
-          const barCount = Math.max(1, Math.floor(cssWidth / BAR_PITCH));
-          const midY = cssHeight / 2;
-          const maxHalf = Math.max(0, (cssHeight * 0.85 - BAR_WIDTH) / 2);
-
-          cachedCtx.lineCap = "round";
-          cachedCtx.lineWidth = BAR_WIDTH;
-          cachedCtx.strokeStyle = "#fff6ee";
-          cachedCtx.beginPath();
-
-          const visibleCount = barCount;
-          for (let i = 0; i < visibleCount; i++) {
-            const barAmp = reduceMotion ? 0.3 + 0.2 * Math.sin(i * 2) : bars[bars.length - 1 - i] ?? 0;
-            const cx = cssWidth - BAR_WIDTH / 2 - i * BAR_PITCH;
-            if (cx + BAR_WIDTH < 0) break;
-            const half = Math.max(0.11, Math.min(1, barAmp * 1.3)) * maxHalf;
-            cachedCtx.moveTo(cx, midY - half);
-            cachedCtx.lineTo(cx, midY + half);
-          }
-          cachedCtx.stroke();
-        }
+        cachedCtx.stroke();
       }
 
       // Обновление таймера раз в кадр (меняет DOM только раз в секунду)

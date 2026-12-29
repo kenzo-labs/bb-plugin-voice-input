@@ -8,7 +8,7 @@
   },
   "bb": {
     "name": "Kenzo Voice",
-    "description": "Live dictation with Whisper and GigaAM. Cloud recording with Groq, OpenAI and Google.",
+    "description": "Live dictation with TinyASR on your device or BB server.",
     "branding": {
       "icon": "Mic"
     },
@@ -45,7 +45,7 @@
     "tsx": "^4.23.15",
     "typescript": "^5.7.0"
   },
-  "description": "Live dictation with Whisper and GigaAM. Cloud recording with Groq, OpenAI and Google.",
+  "description": "Live dictation with TinyASR on your device or BB server.",
   "repository": {
     "type": "git",
     "url": "https://github.com/kenzo-labs/bb-plugin-voice-input.git"
@@ -54,7 +54,7 @@
   "keywords": [
     "bb-plugin",
     "voice",
-    "whisper",
+    "tinyasr",
     "transcription"
   ],
   "license": "MIT",

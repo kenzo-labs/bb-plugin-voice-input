@@ -8,7 +8,7 @@ How to start and stop recording, where the text goes, and what happens to it aft
 
 | Method | What happens |
 |--------|--------------|
-| Microphone button in the BB composer | tap to record, ↑ to send, the waveform to keep a draft, or × to cancel |
+| Microphone button in the BB composer | tap to record, ↵ to send, ✓ to keep a draft, or × to cancel |
 | Holding the hotkey longer than 280 ms | recording runs while the key is held; release it and recording stops |
 | Two quick presses (the second within 420 ms) | recording continues hands-free until the next press |
 | A single short press with no second one | after 420 ms the recording is cancelled without recognition |
@@ -18,7 +18,7 @@ The default hotkey is **right Option** on macOS and other systems and **right Ct
 Recordings shorter than 500 ms are discarded with a "too short" message. While recording, a bar with the sound waveform is shown in the composer. Recording is not interrupted when you move between threads, files and settings.
 
 > [!NOTE]
-> **Live transcript** appears inside the original draft at the captured selection. Cancel restores the selection and text. TinyASR consumes a single stream on the selected device or BB server. Optional Whisper and GigaAM previews use a rolling 12-second window on the recognition machine before processing the full recording. Cloud engines process only the final recording.
+> **Live transcript** appears inside the original draft at the captured selection. Cancel restores the selection and text. TinyASR consumes a single stream on the selected device or BB server. The center waveform is an audio meter. Tapping it leaves the recording running.
 
 ## Where the Text Goes
 
@@ -26,11 +26,9 @@ The text is inserted into the draft of **the composer where recording started**,
 
 If the draft or the selection changed during recognition, the plugin does not insert the text into a different composer and shows a warning instead.
 
-## Recover a Failed Recording
+## Interrupted dictation
 
-The original composer offers **Retry**, **Download**, and **Dismiss** when recognition fails. A canceled retry keeps the original recording available. If recognition succeeds but sending fails, the text stays in the draft; use the usual Send button.
-
-The browser keeps up to five failed clips and 24 MiB in total, until you reload or close the page. If a clip exceeds the remaining budget, the plugin warns you and keeps the earlier clips. Download anything you want to keep.
+If the stream fails, check the last visible text in the draft. The plugin cancels sending and never uploads the full recording to a second engine.
 
 ## Stop on Silence
 
@@ -58,7 +56,7 @@ The `sendOnEnterDuringTranscription` setting (off by default) adds keyboard cont
 | `Enter` | stops recording and sends once recognition finishes | sends the message as soon as the text is inserted |
 | `Escape` | cancels the recording | cancels recognition |
 
-The keys work only in the editor of the composer where the recording started, or when nothing on the page has focus. Buttons, links, the recording bar, other fields and other threads' composers keep their own `Enter` and `Escape`. While recognition runs, the recording bar shows "Transcribing and sending..." after `Enter`.
+The keys work only in the editor of the composer where the recording started, or when nothing on the page has focus. Buttons, links, the recording bar, other fields and other threads' composers keep their own `Enter` and `Escape`. The send button displays a check when sending is queued.
 
 ## Hold Space to Dictate
 
@@ -76,63 +74,7 @@ Space keeps its usual action when focus is on an input field, button, link, `sum
 
 ## Text Processing
 
-After recognition the text goes through a processing pipeline on the recognition machine (or on the BB server, if the cloud engine key comes from Env Catalog):
-
-```mermaid
-flowchart LR
-  A[Recognized text] --> B[Vocabulary term repair]
-  B --> C[Cleanup]
-  C --> D{AI pass enabled and automatic?}
-  D -- yes --> E[AI editing]
-  D -- no --> F[Final text]
-  E --> F
-```
-
-### Term Vocabulary
-
-The vocabulary holds names of people, tools and products. It works in two ways:
-
-- **Recognition hint** (`vocabularyPrompt`) — vocabulary words are passed to the engine as a hint. The hint is built only from the vocabulary, up to 800 characters; for OpenAI-compatible APIs it is additionally clamped to 896 characters.
-- **Term repair** (`vocabularyRepair`) — garbled spellings are fixed by matching "consonant skeletons": for example, "Mail X" becomes "MLX" without listing every variant.
-
-### Cleanup
-
-- `cleanupFillers` removes filler words ("э", "мм", "uh", "um" and others).
-- `cleanupQuotes` brings quotes and spacing in line with the norms of the language: Russian, English, German, French, Spanish, Portuguese or Italian.
-
-### AI Pass
-
-Optional text editing by a language model through any OpenAI-compatible API. Presets: Groq, OpenCode Zen and OpenAI.
-
-| Setting | Values | Effect |
-|---------|--------|--------|
-| `aiPassMode` | `terms` (default) | strict mode: the model fixes terms only, and the result is checked by a word-level guard |
-| | `intent` | contextual editing: the model restores names, removes slips and applies self-corrections; it receives the original recognized text and skips the word-level guard |
-| `aiPassTrigger` | `automatic` (default) | editing runs right after recognition |
-| | `manual` | editing runs only via the **Improve** button or `Mod+Shift+U` |
-| `aiPassPrompt` | up to 8000 characters | a custom instruction for `intent` mode; an empty string uses the built-in one |
-
-By default only the dictated fragment and the vocabulary are sent to the model, not the whole draft and not the chat history. Preserving meaning in `intent` mode is an instruction to the model, not a guarantee.
-
-#### Thread Context
-
-The `aiPassThreadContext` setting (off by default) gives the model background about the thread so it can resolve project names and terms. It works only in `intent` mode, so the settings page shows it only there; in `terms` mode the plugin neither collects nor sends the context.
-
-| Setting | Default | What is sent |
-|---------|---------|--------------|
-| `aiPassThreadContext` | `false` | project name (up to 240 characters) and thread title (up to 400) |
-| `aiPassContextMessages` | `6` | previews of the last 0–20 thread messages, up to 400 characters each and 2400 in total; `0` sends none |
-| `aiPassContextDraft` | `true` | the draft before the cursor, up to 800 characters |
-
-The context is passed to the model as read-only data, not as instructions. It is not written to the recognition history. When the setting is off, the browser does not send the thread title, thread, project or draft text to the BB server either.
-
-If the optional AI pass fails, the text after ordinary cleanup is kept.
-
-### Improve / Undo
-
-With the `manual` trigger, thread and new-thread composers show an **Improve** button (or the `Mod+Shift+U` shortcut). It edits **the last dictated fragment**, and **Undo** restores its previous form in one step.
-
-If you change the fragment while editing is in progress, the plugin does not replace it right away; it offers to apply the result or keep your version. Fragments are remembered only in page memory.
+Under **Settings → Kenzo Voice**, choose a language or let Auto detect it from the first spoken words. English terms standardize common abbreviations such as BB and LLM. Under **Vocabulary and text**, add names separated by commas or newlines. Cleanup options cover fillers, quotation marks, and spacing.
 
 ## See Also
 

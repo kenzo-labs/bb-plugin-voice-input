@@ -2,9 +2,11 @@
 
 # Configuration
 
-All settings are changed on the **Voice Input** plugin page in BB or with `bb kenzo-voice config <key> <value>`. The page is available in eight languages.
+Open **Settings → Kenzo Voice** to choose TinyASR on your device or the BB server. Speech language, live text and English terms sit below the model list. Expand the sections below them for shortcuts, sending, vocabulary and interface preferences. See [dictation settings](#dictation-and-recordings) for defaults.
 
-## Recognition Engines
+## File Recognition Engines
+
+These engines serve separate file requests through the BB voice service and [CLI](cli.md). Switching TinyASR locations leaves the file engine unchanged.
 
 | Engine | Where it runs | Requirements |
 |--------|---------------|--------------|
@@ -14,7 +16,7 @@ All settings are changed on the **Voice Input** plugin page in BB or with `bb ke
 | `openai` | cloud | OpenAI key |
 | `google` | cloud, Gemini API | Google key |
 
-Local engines do not send audio outside the machine. Engines the machine cannot run are greyed out on the plugin page with the reason: for example, a Linux server offers only the cloud ones.
+Local engines do not send audio outside the machine.
 
 Whisper models to choose from: `large-v3 4-bit` (default, faster), `large-v3` (full accuracy), `turbo`.
 
@@ -35,21 +37,20 @@ Settings, recording controls, notifications and plugin error messages are transl
 - New installations follow the BB interface language (`uiLanguage: auto`, **Same as BB** on the page). You can choose a language explicitly; an existing choice is preserved.
 - Regional codes such as `pt-BR` and `ru-RU` use the translation of the base language; unsupported languages use English.
 - The interface language travels with the recognition request and does not change the saved config.
-- The speech language (`language`) is a separate setting.
+- The speech language (`tinyLanguage` for dictation, `language` for files) is a separate setting.
 - Technical messages from third-party services may stay in their original language.
 
 ## Cloud Provider Keys
 
 | Key source | Where it is stored | Where cloud recognition runs |
 |------------|--------------------|------------------------------|
-| Env Catalog (pick from the list on the plugin page) | on the BB server in Env Catalog; a copy is delivered to the machine | **on the BB server** — no machine needed |
-| Key typed into the settings | `secrets.json` on the machine, mode `0600` | on the recognition machine |
+| Env Catalog | on the BB server in Env Catalog; a copy is delivered to the machine | **on the BB server** — no machine needed |
+| Previously stored key | `secrets.json` on the machine, mode `0600` | on the recognition machine |
 | Machine environment variable (`*KeyEnv`) | the process environment on the machine | on the recognition machine |
 
 Key selection rules:
 
 - If an environment variable is set for the engine (`openaiKeyEnv`, `groqKeyEnv`, `googleKeyEnv`, `aiPassKeyEnv`), the machine takes the key **only from it**.
-- The plugin page offers only variable names ending in `KEY`, `TOKEN`, `SECRET` or `API`; their values are never exposed.
 - One key serves both the engine and the AI pass when their API address is the same. There is no need to enter it twice.
 - Key values are never returned to the page: it sees only a "key is set" flag.
 
@@ -88,7 +89,7 @@ Key selection rules:
 | `aiPassTrigger` | `automatic` | `automatic` or `manual` (Improve button) |
 | `aiPassMode` | `terms` | `terms` or `intent` |
 | `aiPassPrompt` | `""` | custom instruction for `intent`, up to 8000 characters |
-| `aiPassThreadContext` | `false` | send thread context to the model; `intent` mode only, see [Thread Context](usage.md#thread-context) |
+| `aiPassThreadContext` | `false` | send thread context to the model; `intent` mode only |
 | `aiPassContextMessages` | `6` | how many recent thread messages to include, 0–20 |
 | `aiPassContextDraft` | `true` | include the draft before the cursor |
 | `aiPassBaseUrl` | `https://api.openai.com/v1` | OpenAI-compatible API address |
@@ -105,7 +106,7 @@ Key selection rules:
 | `hotkeyWinAlt`, `hotkeyWinCtrl`, `hotkeyWinShift`, `hotkeyWinMeta` | `false` | modifiers on Windows |
 | `silenceStopSeconds` | `0` | stop on silence, 0–10 s; `0` means off |
 | `autoSend` | `false` | auto-send after insertion |
-| `streamModel` | `""` | Empty uses the file engine. `tinyasr` selects one streaming model for the entire dictation. |
+| `streamModel` | `tinyasr` | The single streaming engine for chat dictation. The device and server appear as separate rows. |
 | `tinyLanguage` | `auto` | Detect once from speech or force `ru`, `en` or `uk`. |
 | `tinyPlace` | `device` | Run on this device or set `server` to stream PCM to BB. |
 | `tinyTerms` | `true` | Normalize spoken BB and LLM in the draft and final result. |
@@ -115,10 +116,10 @@ Key selection rules:
 | `holdSpaceAnywhere` | `false` | hold Space to dictate also when nothing has focus |
 | `spaceHoldDelayMs` | `300` | how long Space must be held before recording starts, 150–1000 ms |
 | `spaceEnterSend` | `false` | `Enter` while holding Space sends the message |
-| `saveRecordings` | `true` | keep the original recordings on the machine |
+| `saveRecordings` | `true` | keep file service recordings on the machine |
 | `keepDays` | `14` | how many days to keep recordings, 0–3650; `0` means never delete |
 
-A settings change is validated as a whole: if even one field in the change is invalid, none of them is saved. After saving, the server pushes the config to the connected machines without key values.
+A settings change is validated as a whole: if even one field in the change is invalid, none of them is saved. Changes limited to the five streaming settings above skip delivery to recognition machines.
 
 ## Where Data Is Stored
 

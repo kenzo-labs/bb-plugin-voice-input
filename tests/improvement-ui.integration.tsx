@@ -214,7 +214,7 @@ test("live words use native text effects and leave banners for improvements and 
   assert.deepEqual(app.contentScripts.map((item) => item.id), ["voice-input-lifecycle"]);
 });
 
-test("the Dictation tab saves confirmation and error preferences independently", async (t) => {
+test("the single model list and collapsed preferences save independently", async (t) => {
   t.after(() => { cleanup(); resetDictationSettings(); });
   const app = await loadPluginApp(() => import("../app.tsx"));
   const section = app.settingsSections.find((item) => item.id === "voice-input");
@@ -224,15 +224,8 @@ test("the Dictation tab saves confirmation and error preferences independently",
   const slot = renderSlot(section, {}, {
     pluginId: "voice-input",
     rpc: {
-      state: () => ({
-        machine: null, machineId: null, machines: [], error: null,
-        pythonPath: null, ffmpegPath: null, recordings: 0, engines: [],
-        activeEngine: "whisper", settings, whisperModelOptions: [],
-        aiPassConfigured: false, aiPassKeySource: null, openaiConfigured: false,
-        googleConfigured: false, groqConfigured: false, progress: null,
-      }),
-      diskModels: () => ({ models: [] }),
-      catalogKeys: () => ({ available: false, names: [] }),
+      recorderSettings: () => ({ settings }),
+      tinyStream: () => ({ ready: true }),
       updateSettings: (patch) => {
         patches.push(patch);
         Object.assign(settings, patch);
@@ -240,8 +233,14 @@ test("the Dictation tab saves confirmation and error preferences independently",
       },
     },
   });
-  const dictationTab = await slot.findByRole("button", { name: "Dictation" });
-  fireEvent.click(dictationTab);
+  const choices = await slot.findAllByRole("radio");
+  assert.deepEqual(choices.map(el => (el as HTMLInputElement).value), ["tinyasr-device", "tinyasr-server"]);
+  assert.doesNotMatch(slot.container.textContent ?? "", /Whisper|GigaAM|Groq|OpenAI|Google/);
+  assert.equal((choices[0] as HTMLInputElement).checked, true);
+  await act(async () => fireEvent.click(choices[1]));
+  assert.equal((choices[1] as HTMLInputElement).checked, true);
+  assert.deepEqual(patches.splice(0), [{ streamModel: "tinyasr", tinyPlace: "server" }]);
+  fireEvent.click(slot.getByText("Interface"));
   const confirmation = slot.getByRole("checkbox", { name: "Show dictation confirmation" });
   const errors = slot.getByRole("checkbox", { name: "Show dictation errors" });
   assert.equal(confirmation.getAttribute("aria-checked"), "true");

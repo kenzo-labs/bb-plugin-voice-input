@@ -51,7 +51,8 @@ function setupDom(t: TestContext, body = "") {
     PopStateEvent: win.PopStateEvent,
     requestAnimationFrame: win.requestAnimationFrame.bind(win),
     cancelAnimationFrame: win.cancelAnimationFrame.bind(win),
-    fetch: async () => new Response("{}", { headers: { "content-type": "application/json" } }),
+    fetch: async (url: string) => Response.json(url.endsWith("/recorderSettings")
+      ? { settings: { streamModel: "tinyasr", tinyPlace: "device" } } : {}),
   };
   const cleanups: Array<() => void> = [];
   t.after(() => {
@@ -380,6 +381,11 @@ for (const action of ["send", "draft", "cancel"] as const) {
       action === "send" ? '[data-voice-send-btn="ready"]' :
       action === "draft" ? "#bb-voice-stop-btn" : "#bb-voice-cancel-btn");
     assert.ok(button);
+    const meter = doc.querySelector("#bb-voice-center-wrap");
+    assert.ok(meter?.querySelector("canvas"));
+    assert.equal(meter.querySelector("button"), null);
+    meter.dispatchEvent(new win.MouseEvent("click", { bubbles: true }));
+    assert.equal(session.getSnapshot().state, "recording");
     // A click left over from tapping the microphone must never send.
     doc.body.dispatchEvent(new win.MouseEvent("pointerdown", { bubbles: true }));
     button.dispatchEvent(new win.MouseEvent("click", { detail: 1, bubbles: true }));

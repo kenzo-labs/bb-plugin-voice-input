@@ -58,7 +58,8 @@ function setupMultiChatDom(t: TestContext, body: string, url = "https://bb.test/
     PopStateEvent: win.PopStateEvent,
     requestAnimationFrame: win.requestAnimationFrame.bind(win),
     cancelAnimationFrame: win.cancelAnimationFrame.bind(win),
-    fetch: async () => new Response("{}", { headers: { "content-type": "application/json" } }),
+    fetch: async (url: string) => Response.json(url.endsWith("/recorderSettings")
+      ? { settings: { streamModel: "tinyasr", tinyPlace: "device" } } : {}),
   };
 
   const cleanups: Array<() => void> = [];
