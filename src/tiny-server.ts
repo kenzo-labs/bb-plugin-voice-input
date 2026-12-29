@@ -122,7 +122,7 @@ export function tinyServer(dir: string, readTerms: () => Promise<boolean>) {
     void s.worker?.terminate();
   }
 
-  async function request({ action, id, language, pcm }: z.infer<typeof tinyStream.input>) {
+  async function request({ action, id, language, pcm }: Omit<z.infer<typeof tinyStream.input>, "pcm"> & { pcm?: string | Uint8Array }) {
     if (action === "status" || action === "install") return { ready: await ready(action === "install") };
     if (!id) throw new Error("Missing session ID");
     if (action === "cancel") {
@@ -149,7 +149,7 @@ export function tinyServer(dir: string, readTerms: () => Promise<boolean>) {
       const text = await new Promise<string>((resolve, reject) => {
         s.pending = { resolve, reject };
         if (start) return;
-        const bytes = Buffer.from(pcm ?? "", "base64");
+        const bytes = typeof pcm === "string" ? Buffer.from(pcm, "base64") : Buffer.from(pcm ?? []);
         if (action === "push" && (!bytes.length || bytes.length % 2)) throw new Error("Invalid PCM");
         s.worker!.postMessage(action === "finish" ? "finish" :
           new Int16Array(bytes.buffer, bytes.byteOffset, bytes.length / 2));

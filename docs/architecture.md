@@ -71,6 +71,12 @@ bb-plugin-voice-input/
 2. The browser streams 16 kHz PCM to one TinyASR worker on the selected device or BB server. Live words appear at the captured selection.
 3. The worker flushes its pending words on stop. The browser applies vocabulary and cleanup to the transcript. The send action submits the original composer once. The draft action leaves it editable. Cancel restores the original content.
 
+### Server dictation transport
+
+A recording opens a same-origin WebSocket at `/api/v1/plugins/kenzo-voice/http/tiny-stream` with BB's default authentication. The server allocates the session ID internally. After the transport acknowledges with `ready`, the browser sends binary mono PCM16 frames as they arrive, including the prefix buffered during connection. The server serializes decoder calls, emits changed previews and flushes once on `finish`. Only the final response can authorize delivery. The socket closes on completion or cancellation.
+
+If the upgrade fails or takes over 1.8 seconds, the browser uses the existing ordered `tinyStream` RPC for the recording. A disconnect after the handshake interrupts dictation without replay or automatic submission. Device mode never opens the audio socket.
+
 ## File transcription
 
 BB voice service requests use a separate path. For a cloud engine with an Env Catalog key and no environment override, the server runs `src/pipeline.ts`. Otherwise the recognition machine runs `transcribeDirect`, applies the file engine's processing and manages file history.

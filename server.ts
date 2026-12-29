@@ -5,6 +5,7 @@
 // Плагин регистрирует сервис «kenzo-voice» с transcribe() и реализует
 // распознавание в host.ts; здесь живут настройки, CLI и доставка на машины.
 import { type BbPluginApi } from "@get-bb/plugin-sdk";
+import { tinySocket } from "./src/tiny-socket.js";
 import { tinyServer, tinyStream } from "./src/tiny-server.js";
 import { readFile } from "node:fs/promises";
 import { hostname } from "node:os";
@@ -442,6 +443,7 @@ export default async function plugin(bb: BbPluginApi) {
   const tiny = tinyServer(join(bb.server.experimental_dataDir, "plugins", bb.pluginId, "tinyasr"),
     async () => (await readSettings()).tinyTerms);
   bb.onDispose(tiny.dispose);
+  bb.http.experimental_websocket("/tiny-stream", tinySocket(tiny));
   bb.rpc.register(rpcContract, {
     tinyStream: tiny.request,
     recorderSettings: async () => ({ settings: { ...(await readSettings()) } }),

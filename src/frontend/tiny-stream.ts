@@ -18,6 +18,9 @@ async function rpc(action: string, id: string, language: string, pcm?: string) {
 export function tinyStreamSession(language: string, place: StreamPlace, publish: (text: string) => void, terms = true) {
   const id = crypto.randomUUID();
   let worker: Worker | undefined;
+  let socket: WebSocket | undefined;
+  let connecting: ReturnType<typeof setTimeout>;
+  let http = false;
   let closed = false;
   let finishing = false;
   let ready = false;
@@ -33,8 +36,10 @@ export function tinyStreamSession(language: string, place: StreamPlace, publish:
     closed = true;
     clearTimeout(timer);
     frames = [];
+    clearTimeout(connecting);
     worker?.terminate();
-    if (place === "server" && text === null) void rpc("cancel", id, language).catch(() => {});
+    socket?.close();
+    if (http && text === null) void rpc("cancel", id, language).catch(() => {});
     resolve(text);
   }
   function preview(text: string) {
@@ -45,7 +50,15 @@ export function tinyStreamSession(language: string, place: StreamPlace, publish:
     if (closed || !ready || busy) return;
     busy = true;
     try {
-      if (worker) {
+      if (socket) {
+        for (const frame of frames) {
+          if (socket.readyState !== 1 || socket.bufferedAmount > 480000) return close();
+          socket.send(frame);
+        }
+        queued = 0;
+        frames = [];
+        if (finishing) socket.send("finish");
+      } else if (worker) {
         for (const frame of frames) worker.postMessage(frame);
         frames = [];
         queued = 0;
@@ -78,8 +91,40 @@ export function tinyStreamSession(language: string, place: StreamPlace, publish:
     ready = true;
     void flush();
   }
-  if (place === "server") {
+  function fallback() {
+    if (closed || http) return;
+    // Once streaming, a lost connection must never replay or submit partial speech.
+    if (ready) return close();
+    http = true;
+    clearTimeout(connecting);
+    const previous = socket;
+    socket = undefined;
+    previous?.close();
     void rpc("start", id, language).then(started, () => close());
+  }
+  if (place === "server") {
+    try {
+      const url = new URL("/api/v1/plugins/kenzo-voice/http/tiny-stream", location.href);
+      url.protocol = url.protocol === "https:" ? "wss:" : "ws:";
+      url.searchParams.set("language", language);
+      const ws = socket = new WebSocket(url.href);
+      connecting = setTimeout(fallback, 1800);
+      ws.onerror = ws.onclose = fallback;
+      ws.onmessage = ({ data }) => {
+        if (closed || http) return;
+        if (!ready) {
+          if (data !== "ready") return fallback();
+          clearTimeout(connecting);
+          return started();
+        }
+        try {
+          const message = JSON.parse(data);
+          if (typeof message.text !== "string" || typeof message.final !== "boolean") return close();
+          if (message.final) close(finishing ? message.text : null);
+          else preview(message.text);
+        } catch { close(); }
+      };
+    } catch { fallback(); }
   } else {
     try {
       worker = startTinyPreview(language, started, preview, () => close(), close, terms);

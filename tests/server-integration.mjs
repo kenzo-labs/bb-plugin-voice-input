@@ -305,3 +305,32 @@ test("switching TinyASR location and reading settings never probes the file engi
     assert.equal(calls.length, 0);
   }, { streamModel: "", livePreview: false });
 });
+
+test("TinyASR socket drains ordered binary frames before finish and rejects malformed PCM", {
+  skip: !process.env.TINYASR_CACHE,
+}, async () => {
+  const { mkdtemp, mkdir, copyFile, rm } = await import("node:fs/promises");
+  const { tinyAssets } = await import("../src/tiny-decoder.ts");
+  const dataDir = await mkdtemp(join(tmpdir(), "tiny-ws-"));
+  const dir = join(dataDir, "plugins", "kenzo-voice", "tinyasr");
+  const { bb, harness } = createFakePluginHost({ pluginId: "kenzo-voice", dataDir });
+  try {
+    await mkdir(dir, { recursive: true });
+    for (const [, hash] of tinyAssets) await copyFile(join(process.env.TINYASR_CACHE, hash), join(dir, hash));
+    await plugin(bb);
+    const open = () => harness.behavior.experimental_openWebSocket("/tiny-stream?language=ru");
+    const ws = await open();
+    assert.equal(ws.sent[0], "ready");
+    await Promise.all([ws.receive(new Uint8Array(4096)), ws.receive(new Uint8Array(3200)), ws.receive("finish")]);
+    assert.deepEqual(JSON.parse(ws.sent.at(-1)), { text: "", final: true });
+    assert.equal(ws.closeCalls[0].code, 1000);
+    for (let n = 0; n < 4; n++) {
+      const bad = await open();
+      await bad.receive(new Uint8Array(3));
+      assert.equal(bad.closeCalls[0].code, 1008);
+    }
+  } finally {
+    await harness.lifecycle.dispose();
+    await rm(dataDir, { recursive: true, force: true });
+  }
+});
