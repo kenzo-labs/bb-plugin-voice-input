@@ -1,10 +1,9 @@
 // Serialized into a dedicated worker. It owns one WASM instance per recording,
 // so terminating it releases all audio, model memory and in-flight requests.
-function tinyWorker() {
-  const base = "https://raw.githubusercontent.com/dkaraush/tinyasr/8bdecc4d2bdd3eb53f3c7961372f8b102ea86dd0/";
+function tinyWorker(base: string, cacheName: string) {
   async function asset(path: string, digest: string) {
     const url = base + path;
-    const cache = await self.caches.open("kenzo-voice-tinyasr-v1").catch(() => null);
+    const cache = await self.caches.open(cacheName).catch(() => null);
     const cached = await cache?.match(url);
     const response = cached ?? await fetch(url, { credentials: "omit", referrerPolicy: "no-referrer" });
     if (!response.ok) throw new Error("Missing TinyASR asset");
@@ -81,7 +80,7 @@ function tinyWorker() {
         self.postMessage({ final: partial.length ? "" : join(stable) });
         return;
       }
-      const text = join(stable.slice(-90).concat(partial));
+      const text = join(stable.concat(partial));
       if (text && text !== previous) {
         previous = text;
         self.postMessage(text);
@@ -93,8 +92,18 @@ function tinyWorker() {
   self.onmessage = ({ data }) => { void start(data).catch(() => self.postMessage(false)); };
 }
 
+const assets = "https://raw.githubusercontent.com/dkaraush/tinyasr/8bdecc4d2bdd3eb53f3c7961372f8b102ea86dd0/";
+const modelCache = "kenzo-voice-tinyasr-v1";
+
+export async function tinyModelCached() {
+  if (typeof caches === "undefined") return false;
+  const keys = await (await caches.open(modelCache)).keys();
+  return ["web/tinyasr.wasm", "models/en-ru-uk.tzf.gz", "models/silero_vad.onnx.gz"]
+    .every(path => keys.some(key => key.url === assets + path));
+}
+
 export function startTinyPreview(language: string, ready: () => void, publish: (text: string) => void, fail: () => void) {
-  const url = URL.createObjectURL(new Blob(["(", tinyWorker.toString(), ")()"], { type: "text/javascript" }));
+  const url = URL.createObjectURL(new Blob(["(", tinyWorker.toString(), ")(", JSON.stringify(assets), ",", JSON.stringify(modelCache), ")"], { type: "text/javascript" }));
   try {
     const worker = new Worker(url);
     worker.onerror = fail;

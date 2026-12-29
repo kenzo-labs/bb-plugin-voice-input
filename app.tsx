@@ -1,5 +1,5 @@
 import "./app.css";
-import { LiveTranscript } from "./src/frontend/live-transcript";
+import { voiceEffects } from "./src/frontend/composer-delivery";
 // Страница плагина: настройки разложены по вкладкам, чтобы каждая помещалась
 // на экран целиком. Здесь же видно состояние движков на машине распознавания
 // и ход загрузки модели — молчаливое ожидание в минуту это худшее, что может
@@ -17,7 +17,8 @@ import { AI_PASS_PROVIDERS, TRANSCRIBE_PROVIDERS, type ProviderInfo } from "./sr
 import { AI_PASS_PROMPT_LIMIT, DEFAULT_INTENT_PROMPT } from "./src/ai-pass-prompts";
 import { dictionary, LANGUAGE_NAMES, UI_LANGUAGES, type Dictionary } from "./src/i18n/index";
 import { dictationBehaviorFromSettings, publishDictationBehavior } from "./src/frontend/dictation-behavior";
-import { publishDictationSettings } from "./src/frontend/dictation-settings";
+import { startTinyPreview, tinyModelCached } from "./src/frontend/tiny-preview";
+import { publishDictationSettings, tinyOptions } from "./src/frontend/dictation-settings";
 import { ImprovementAction, ImprovementBanner, improveDictation } from "./src/frontend/improvement-actions";
 import { VoiceErrorBanner } from "./src/modules/dictation/ui/voice-error-banner";
 import { mountRecorderLifecycle } from "./src/frontend/recorder-lifecycle";
@@ -455,6 +456,70 @@ function HotkeySettings({
   );
 }
 
+function TinySettings({ t, values, save }: {
+  t: Dictionary;
+  values: SettingsValues;
+  save: (patch: SettingsValues) => Promise<void>;
+}) {
+  const { local, active, language, fast } = tinyOptions(values);
+  const mode = !active ? "off" : values.fastFinish ? "full" : "preview";
+  const [model, setModel] = useState<"checking" | "ready" | "missing" | "loading" | "error">("checking");
+  useEffect(() => {
+    let disposed = false;
+    let worker: Worker | undefined;
+    const finish = (ready: boolean) => {
+      worker?.terminate();
+      if (!disposed) setModel(ready ? "ready" : "error");
+    };
+    if (model === "checking") {
+      void tinyModelCached().then(cached => {
+        if (!disposed) setModel(cached ? "ready" : "missing");
+      }).catch(() => finish(false));
+    } else if (model === "loading") {
+      try {
+        worker = startTinyPreview(language ?? "en", () => finish(true), () => {}, () => finish(false));
+      } catch { finish(false); }
+    }
+    return () => { disposed = true; worker?.terminate(); };
+  }, [model, language]);
+
+  const hint = !local ? t.tiny.localOnly : active && !language ? t.tiny.languageHint :
+    mode === "full" && !fast ? t.dictation.fastFinishHint : mode === "off" ? t.tiny.offHint : mode === "full" ? t.tiny.fullHint : t.tiny.previewHint;
+  return (
+    <section className="vi-tiny" aria-label="TinyASR">
+      <div className="vi-tiny-heading">
+        <strong>TinyASR</strong>
+        <span className="vi-readiness" data-ready={model === "ready"}>
+          {model === "ready" ? t.tiny.cached : model === "error" ? t.tiny.failed :
+           model === "missing" ? "36 MB" : t.status.loading}
+        </span>
+        {(model === "missing" || model === "error") && (
+          <button type="button" onClick={() => setModel("loading")}>
+            {model === "error" ? t.voice.errorRetry : t.voice.errorDownload}
+          </button>
+        )}
+      </div>
+      <div className="vi-modes" role="group" aria-label="TinyASR">
+        {(["off", "preview", "full"] as const).map(item => (
+          <button key={item} type="button" disabled={!local} aria-pressed={mode === item}
+            onClick={() => void save({ tinyEnabled: item !== "off", livePreview: item !== "off", fastFinish: item === "full" })}>
+            {item === "off" ? t.dictation.silenceStopOff : t.tiny[item]}
+          </button>
+        ))}
+      </div>
+      {active && <label className="vi-tiny-language">
+        {t.general.speechLanguage}
+        <Select value={String(values.tinyLanguage ?? "inherit")} onChange={tinyLanguage => void save({ tinyLanguage })}
+          options={[
+            { value: "inherit", label: t.tiny.inherit + (language ? " · " + language.toUpperCase() : "") },
+            { value: "ru", label: "Русский" }, { value: "en", label: "English" }, { value: "uk", label: "Українська" },
+          ]} />
+      </label>}
+      <p className="text-xs text-muted-foreground" aria-live="polite">{hint}</p>
+    </section>
+  );
+}
+
 function VoiceInputSettings() {
   const rpc = useRpc<typeof rpcContract>();
   const language = useSyncExternalStore(subscribeFrontendLanguage, frontendLanguage);
@@ -592,6 +657,7 @@ function VoiceInputSettings() {
   }
 
   const values = state.settings;
+  const tiny = tinyOptions(values);
   const t = dictionary(language);
   const vocabulary = vocabularyDraft ?? String(values.vocabulary ?? "");
   const activeEngine = state.engines.find((engine) => engine.engine === state.activeEngine);
@@ -605,7 +671,7 @@ function VoiceInputSettings() {
           <svg width="26" height="22" viewBox="0 0 26 22" fill="none" stroke="currentColor" strokeWidth="2.6" strokeLinecap="round" aria-hidden>
             <path d="M3 9v4M8 5v12M13 2v18M18 7v8M23 9v4" />
           </svg>
-          {t.engines[state.activeEngine as EngineId]?.title ?? state.activeEngine}
+          Kenzo Voice
         </span>
         <span className="text-xs text-muted-foreground">{t.language.label}</span>
         <Select
@@ -640,7 +706,9 @@ function VoiceInputSettings() {
 
       {tab === "general" && (
         <div className="flex flex-col gap-4">
+          <TinySettings t={t} values={values} save={save} />
           <div className="vi-engines">
+            <h3 className="vi-engine-title">{tiny.fast ? t.tiny.fallback : t.tiny.engine}</h3>
             {ENGINE_ORDER.map((id) => {
               const engine = { id, ...t.engines[id] };
               const status = state.engines.find((item) => item.engine === engine.id);
@@ -667,21 +735,12 @@ function VoiceInputSettings() {
             })}
           </div>
 
-          {(state.activeEngine === "whisper" || state.activeEngine === "gigaam") && (
+          {tiny.local && !tiny.active && (
             <Toggle
               label={t.dictation.livePreview}
               hint={t.dictation.livePreviewHint}
               checked={values.livePreview !== false}
-              onChange={(livePreview) => void save({ livePreview })}
-            />
-          )}
-
-          {(state.activeEngine === "whisper" || state.activeEngine === "gigaam") && values.livePreview !== false && (
-            <Toggle
-              label={t.dictation.fastFinish}
-              hint={t.dictation.fastFinishHint}
-              checked={values.fastFinish === true}
-              onChange={(fastFinish) => void save({ fastFinish })}
+              onChange={(livePreview) => void save({ livePreview, tinyEnabled: false })}
             />
           )}
 
@@ -1209,8 +1268,8 @@ export default definePluginApp((app) => {
     banners: [
       { id: "improvement-result", chrome: "bare", component: ImprovementBanner },
       { id: "voice-error-recovery", chrome: "bare", component: VoiceErrorBanner },
-      { id: "live-transcript", chrome: "bare", component: LiveTranscript },
     ],
+    richText: { effects: voiceEffects },
   });
   app.composer.experimental_registerCommand({
     id: "improve-dictation", title: words().improvement.command,

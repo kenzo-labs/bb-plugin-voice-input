@@ -395,3 +395,41 @@ for (const action of ["send", "draft", "cancel"] as const) {
     assert.equal(getDraft(), action === "cancel" ? "" : "One sentence.");
   });
 }
+
+for (const action of ["cancel", "draft", "send", "fail", "changed"] as const) {
+  test(`native preview continues the draft without duplicating words on ${action}`, async (t) => {
+    setupDom(t);
+    const { composer, sent, getDraft } = fakeComposer("thr_err");
+    const locks: boolean[] = [];
+    const effects: unknown[] = [];
+    Object.assign(composer, {
+      setInputLock: (locked: boolean) => locks.push(locked),
+      setTextEffect: (effect: unknown) => effects.push(effect),
+    });
+    composer.replace(d => ({ ...d, text: "Existing." }));
+    const session = new GlobalVoiceSession();
+    await testRecording(t, session, composer)();
+    const update = (preview: string) => (session as unknown as {
+      updateSnapshot(snapshot: { preview: string }): void;
+    }).updateSnapshot({ preview });
+    update("Check");
+    assert.equal(getDraft(), "Existing. Check");
+    update("Checking voice.");
+    assert.equal(getDraft(), "Existing. Checking voice.");
+    assert.equal(locks.at(-1), true);
+    if (action === "changed") composer.replace(d => ({ ...d, text: "Other edit." }));
+    if (action === "cancel") session.cancelRecording();
+    else await session.stopAndTranscribe({
+      forceSend: action === "send" || action === "changed",
+      transcribeFn: async () => ({ ok: action !== "fail", text: action === "send" ? "Checking voice." : "Checked.", error: null }),
+    });
+    assert.equal(locks.at(-1), false);
+    assert.equal(effects.at(-1), null);
+    assert.equal(getDraft(), {
+      cancel: "Existing.", draft: "Existing. Checked.", send: "Existing. Checking voice.",
+      fail: "Existing.", changed: "Other edit.",
+    }[action]);
+    assert.deepEqual(sent, action === "send" ? ["Existing. Checking voice."] : []);
+    session.clearFailedTranscriptions();
+  });
+}

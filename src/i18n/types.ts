@@ -6,6 +6,20 @@ export type Dictionary = {
   tabs: { general: string; dictation: string; vocabulary: string; cloud: string; data: string };
   language: { label: string; auto: string };
 
+  tiny: {
+    preview: string;
+    full: string;
+    cached: string;
+    failed: string;
+    inherit: string;
+    fallback: string;
+    engine: string;
+    localOnly: string;
+    languageHint: string;
+    offHint: string;
+    previewHint: string;
+    fullHint: string;
+  };
   engines: {
     whisper: { title: string; hint: string };
     gigaam: { title: string; hint: string };

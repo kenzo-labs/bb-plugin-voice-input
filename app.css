@@ -143,25 +143,8 @@ body > #bb-voice-active-bar {
 #bb-voice-active-bar #bb-voice-badge { width: auto; min-width: 0; max-width: 24vw; }
 #bb-voice-confirm-btn { background: var(--foreground); color: var(--background); }
 #bb-voice-confirm-btn:disabled { cursor: progress; opacity: .7; }
-.vi-live {
-  min-width: 0;
-  padding: 4px 10px;
-  border-inline-start: 2px solid #e12a50;
-  display: flex;
-  flex-direction: column;
-  justify-content: flex-end;
-  font-size: 15px;
-  line-height: 1.48;
-  max-height: calc(4.44em + 8px);
-  overflow: hidden;
-  overflow-wrap: anywhere;
-  color: var(--foreground);
-}
-.vi-live > div { flex: none; }
-.vi-live span[data-tail="true"] { color: color-mix(in srgb, currentColor 75%, transparent); }
 @media (prefers-reduced-motion: no-preference) {
   #bb-voice-center-wrap { animation: vi-appear .2s ease-out; }
-  .vi-live span { animation: vi-appear .24s ease-out; }
   @keyframes vi-appear { from { opacity: .48; } }
 }
 @media (prefers-reduced-motion: reduce) {
@@ -289,25 +272,103 @@ body > #bb-voice-active-bar {
   visibility: hidden;
 }
 [data-promptbox-action-row] > #bb-voice-active-bar { background: transparent; padding-inline: 8px 12px; }
-.tiptap:has(+ .vi-live) { caret-color: transparent; }
-.tiptap:has(+ .vi-live) .is-editor-empty::before { visibility: hidden; }
-.tiptap + .vi-live {
-  position: absolute;
-  inset: 10px 16px auto;
-  font-size: 15px;
-  line-height: 21px;
-  max-height: 63px;
-  border: none;
-  padding: 0;
-  pointer-events: none;
-}
-.vi-live > div::after {
-  content: "";
-  display: inline-block;
-  vertical-align: -.1em;
-  width: 2px;
-  height: 1em;
-  margin-inline-start: 3px;
-  background: #e12a50;
+@media (prefers-reduced-motion: no-preference) {
+  .vi-speaking:is(.vi-tail,.vi-soft0,.vi-soft1,.vi-soft2),
+  .vi-speaking :is(.vi-tail,.vi-soft0,.vi-soft1,.vi-soft2) {
+    mask-image: linear-gradient(105deg, #000b 35%, #000 50%, #000b 65%);
+    mask-size: 300% 100%;
+    animation: vi-light 1.6s linear infinite;
+  }
+  .vi-speaking:is(.vi-word0,.vi-word1,.vi-word2), .vi-speaking :is(.vi-word0,.vi-word1,.vi-word2) {
+    animation: vi-word .12s ease-out var(--vi-delay, 0ms) both;
+  }
+  .vi-speaking:is(.vi-soft0,.vi-soft1,.vi-soft2), .vi-speaking :is(.vi-soft0,.vi-soft1,.vi-soft2) {
+    animation: vi-word .12s ease-out var(--vi-delay, 0ms) both, vi-light 1.6s linear infinite;
+  }
+  .vi-word1, .vi-soft1 { --vi-delay: 40ms; }
+  .vi-word2, .vi-soft2 { --vi-delay: 80ms; }
+  @keyframes vi-light { from { mask-position: 100% 0; } to { mask-position: 0 0; } }
+  @keyframes vi-word { from { opacity: .36; } to { opacity: 1; } }
 }
 .vi-settings .vi-shortcut:first-child { border: 0; padding-top: 0; }
+/* BB's collapsed thread puts the editor and actions on the same line.
+   Keep the real editor visible above the recorder, including while locked. */
+[data-promptbox-main]:has(> #bb-voice-active-bar) {
+  display: flex;
+  flex-direction: column;
+  align-items: stretch;
+  height: auto;
+}
+[data-promptbox-main]:has(> #bb-voice-active-bar) > [data-promptbox-action-row] { display: none; }
+[data-promptbox-main]:has(> #bb-voice-active-bar) [data-promptbox-input-region] { flex: auto; }
+[data-promptbox-main]:has(> #bb-voice-active-bar) [data-promptbox-editor-scroll] {
+  height: auto !important;
+  min-height: 48px;
+  max-height: min(28dvh, 220px) !important;
+  overflow: auto;
+  padding: 10px 16px 4px;
+}
+[data-promptbox-main]:has(> #bb-voice-active-bar) .tiptap {
+  white-space: pre-wrap !important;
+  max-height: none !important;
+  overflow: visible;
+}
+[data-promptbox-main] > #bb-voice-active-bar {
+  position: relative;
+  height: 48px;
+  flex: none;
+  padding-inline: 8px 12px;
+  background: transparent;
+}
+[data-promptbox-main]:has(> #bb-voice-active-bar) .tiptap p {
+  display: block !important;
+  white-space: pre-wrap !important;
+  overflow-wrap: anywhere;
+}
+
+.vi-tiny {
+  display: grid;
+  gap: 12px;
+  padding: 2px 0 16px;
+  border-bottom: 1px solid var(--vi-line);
+}
+.vi-tiny-heading, .vi-tiny-language {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  font-size: 14px;
+}
+.vi-tiny-heading strong, .vi-engine-title { font-size: 15px; font-weight: 600; }
+.vi-engine-title { margin-bottom: 6px; }
+.vi-tiny-heading button { margin-left: auto; color: var(--vi-accent); font-size: 13px; }
+.vi-tiny-language { justify-content: space-between; }
+.vi-tiny .vi-tiny-language select { width: auto; max-width: 62%; }
+.vi-modes {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  border-radius: 11px;
+  background: color-mix(in srgb, currentColor 6%, transparent);
+  padding: 3px;
+}
+.vi-modes button {
+  min-height: 34px;
+  font-size: 13px;
+  line-height: 1.2;
+  font-weight: 500;
+  border-radius: 8px;
+  padding: 4px;
+  color: var(--muted-foreground);
+  cursor: pointer;
+}
+.vi-modes button:enabled:hover { color: var(--foreground); }
+.vi-modes button[aria-pressed=true] {
+  background: var(--card, var(--background));
+  color: var(--foreground);
+  box-shadow: 0 1px 3px #0002;
+}
+.vi-modes button:disabled { opacity: .6; cursor: default; }
+.vi-tiny p { line-height: 1.45; }
+@container (max-width: 420px) {
+  .vi-modes button { font-size: 12px; min-height: 38px; }
+  .vi-tiny .vi-readiness { max-width: none; }
+}

@@ -18,6 +18,7 @@ import {
 import { frontendLanguage, words } from "./words.ts";
 import { manualImprovement } from "./manual-improvement.ts";
 import {
+  ComposerPreview,
   captureComposerDestination,
   captureDestinationFromComposer,
   currentComposerRoute,
@@ -176,6 +177,7 @@ export class GlobalVoiceSession {
   private allowQueuedSend = true;
   private activeRetry: object | null = null;
 
+  private inline?: ComposerPreview;
   private stopPreview?: ReturnType<typeof monitorSpeech>;
   private audioContext: AudioContext | null = null;
   private analyser: AnalyserNode | null = null;
@@ -204,7 +206,14 @@ export class GlobalVoiceSession {
 
   private updateSnapshot(patch: Partial<VoiceSessionSnapshot>) {
     this.snapshot = { ...this.snapshot, ...patch };
-    if (patch.state === "idle") this.snapshot.preview = "";
+    if (patch.state === "idle") {
+      this.snapshot.preview = "";
+      this.inline?.restore();
+      this.inline = undefined;
+    } else if (patch.preview && this.composerDestination && this.snapshot.state === "recording") {
+      this.inline ??= new ComposerPreview(this.composerDestination);
+      this.inline.show(patch.preview);
+    }
     for (const listener of this.listeners) {
       listener();
     }
@@ -686,6 +695,13 @@ export class GlobalVoiceSession {
     this.forceSendPending = false;
     this.finalAbort = null;
     this.sourceRoot = null;
+    // Replace the exact provisional range in one edit, even if recognition
+    // returns the same text. All other exits roll back via updateSnapshot.
+    const preview = "text" in outcome && this.inline?.visible ? this.inline : undefined;
+    if (preview) {
+      preview.unlock();
+      this.inline = undefined;
+    }
     this.updateSnapshot({ state: "idle", target: null, sendingPending: false });
 
     if ("reason" in outcome) {
@@ -706,12 +722,14 @@ export class GlobalVoiceSession {
     // Delivery and submission failures must not be reclassified as recognition errors.
     try {
       const delivered = await this.deliverTranscript(
-        outcome.text, currentTarget, outcome.rawText, destination,
+        outcome.text, currentTarget, outcome.rawText, preview && destination ? { ...destination, preview } : destination,
         finalForceSend || passiveAutoSend, () => transcriptionGeneration === this.recordingGeneration, finalForceSend,
         sourceRoot ?? null,
       );
+      if (!delivered) preview?.restore();
       if (delivered && retryId !== undefined) this.dismissFailedTranscription(retryId);
     } catch {
+      preview?.restore();
       if (transcriptionGeneration === this.recordingGeneration) this.notifyError(words().voice.destinationChanged);
     }
   }

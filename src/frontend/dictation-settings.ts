@@ -36,6 +36,18 @@ export function subscribeDictationSettings(listener: () => void) {
   return () => { listeners.delete(listener); };
 }
 
+export function tinyOptions(settings: Record<string, unknown>) {
+  const local = settings.engine === "whisper" || settings.engine === "gigaam";
+  const active = local && settings.livePreview !== false && settings.tinyEnabled !== false;
+  const inherited = settings.language === "auto" ? settings.uiLanguage : settings.language;
+  const selected = settings.tinyLanguage;
+  const code = selected && selected !== "inherit" ? selected : inherited;
+  const language = code === "ru" || code === "en" || code === "uk" ? code : undefined;
+  const fast = active && !!language && settings.fastFinish === true &&
+    settings.saveRecordings === false && !settings.aiPassEnabled && !settings.vocabulary;
+  return { local, active, language, fast };
+}
+
 /** Publish only settings confirmed by the server, not optimistic form edits. */
 export function publishDictationSettings(settings: Record<string, unknown>) {
   revision += 1;
@@ -51,18 +63,14 @@ export function publishDictationSettings(settings: Record<string, unknown>) {
   editorSignature = signature;
   const nextThreadContext = settings.aiPassThreadContext === true;
   const nextContextDraft = settings.aiPassContextDraft !== false;
-  const language = settings.language === "auto" ? settings.uiLanguage : settings.language;
-  const fast = settings.fastFinish === true && settings.livePreview !== false &&
-    (settings.engine === "whisper" || settings.engine === "gigaam") &&
-    settings.saveRecordings === false && !settings.aiPassEnabled && !settings.vocabulary &&
-    (language === "ru" || language === "en" || language === "uk");
+  const { active, language, fast } = tinyOptions(settings);
   const next = {
     ...(fast ? { fastFinish: {
       fillers: settings.cleanupFillers !== false,
       quotes: settings.cleanupQuotes !== false,
-      language: String(settings.language),
+      language: settings.tinyLanguage && settings.tinyLanguage !== "inherit" ? String(language) : String(settings.language),
     } } : {}),
-    ...(language === "ru" || language === "en" || language === "uk" ? { previewLanguage: language } : {}),
+    ...(active && language ? { previewLanguage: language } : {}),
     livePreview: settings.livePreview !== false && (settings.engine === "whisper" || settings.engine === "gigaam"),
     aiPassEnabled: settings.aiPassEnabled === true,
     aiPassTrigger: settings.aiPassTrigger === "manual" ? "manual" : "automatic",

@@ -1,3 +1,4 @@
+import { wordPaint } from "./word-paint.ts";
 import type { PluginComposerApi, ComposerDraftSnapshot } from "@get-bb/plugin-sdk/app";
 import {
   findComposerEditor,
@@ -17,6 +18,7 @@ export type ComposerDestination = {
   route: string;
   /** Позиция курсора на момент старта записи — используется, если редактор ушёл с экрана. */
   initialCaret?: ComposerCaretRange | null;
+  preview?: ComposerPreview;
 };
 
 export const currentComposerRoute = () => window.location.pathname + (window.location.search ?? "") + (window.location.hash ?? "");
@@ -52,6 +54,111 @@ export function captureComposerDestination(target: { kind: string; threadId?: st
     : composer.scope.kind === "new-thread");
   if (candidates.length !== 1) return null;
   return captureDestinationFromComposer(candidates[0]!);
+}
+
+function planInsertion(before: ComposerDraftSnapshot, text: string, fromOffset: number, toOffset: number, explicit: boolean) {
+  const planned = insertIntoDraftText(before.text, text, fromOffset, toOffset, { explicit });
+  const splitsMention = before.mentions.some(
+    (item) => (item.from < planned.offset && item.to > planned.offset)
+      || (item.from < planned.endOffset && item.to > planned.endOffset),
+  );
+  if (!planned.piece || splitsMention) return null;
+  const delta = planned.piece.length - (planned.endOffset - planned.offset);
+  const expected = {
+    text: planned.text,
+    mentions: before.mentions.flatMap((item) => {
+      if (item.to <= planned.offset) return [item];
+      if (item.from >= planned.endOffset) return [{ ...item, from: item.from + delta, to: item.to + delta }];
+      return [];
+    }),
+    attachments: before.attachments,
+  };
+  return { planned, expected };
+}
+
+// Native BB rich-text decorations, scoped by setTextEffect to the recording field.
+type Paint = Record<string, { from: number; to: number }[]>;
+let painting: { text: string; ranges: Paint } | null = null;
+export const voiceEffects = ["tail", "word0", "word1", "word2", "soft0", "soft1", "soft2"].map(id => ({
+  id: "vi-" + id,
+  className: "vi-" + id,
+  match: (text: string) => painting?.text === text ? painting.ranges[id] ?? [] : [],
+}));
+
+export class ComposerPreview {
+  readonly original: ComposerDraftSnapshot;
+  readonly from: number;
+  readonly to: number;
+  readonly explicit: boolean;
+  private expected: string;
+  private previous = "";
+  private owner: PluginComposerApi;
+  private locked = false;
+
+  private readonly destination: ComposerDestination;
+
+  constructor(destination: ComposerDestination) {
+    this.destination = destination;
+    this.owner = manualImprovement.getComposerByKey(destination.key) ?? destination.composer;
+    this.original = this.owner.draft;
+    this.expected = destination.draft;
+    this.from = destination.initialCaret?.from ?? this.original.text.length;
+    this.to = destination.initialCaret?.to ?? this.from;
+    this.explicit = destination.initialCaret != null;
+  }
+
+  matches(draft: ComposerDraftSnapshot) {
+    return draftSignature(draft) === this.expected;
+  }
+
+  show(text: string) {
+    if (!text || text === this.previous) return;
+    const live = manualImprovement.getComposerByKey(this.destination.key);
+    if (!live || !this.matches(live.draft) || currentComposerRoute() !== this.destination.route ||
+        JSON.stringify(live.selection) !== this.destination.selection) return;
+    const change = planInsertion(this.original, text, this.from, this.to, this.explicit);
+    if (!change) return;
+    const { expected, planned } = change;
+    if (this.owner !== live) {
+      this.unlock();
+      this.owner = live;
+    }
+    painting = { text: expected.text, ranges: wordPaint(this.previous, text, planned.contentFrom) };
+    if (!this.locked) {
+      live.setInputLock(true);
+      this.locked = true;
+      live.setTextEffect({ className: "vi-speaking" });
+    }
+    live.replace(draft => this.matches(draft) ? expected : draft);
+    this.previous = text;
+    this.expected = draftSignature(expected);
+    if (this.to === this.original.text.length && typeof requestAnimationFrame === "function") {
+      requestAnimationFrame(() => {
+        if (!this.locked || text !== this.previous) return;
+        const editor = findEditorForComposerKey(live.key);
+        const scroll = editor?.closest<HTMLElement>("[data-promptbox-editor-scroll]");
+        if (scroll) scroll.scrollTop = scroll.scrollHeight;
+      });
+    }
+  }
+
+  unlock() {
+    if (!this.locked) return;
+    this.locked = false;
+    painting = null;
+    try { this.owner.setTextEffect(null); }
+    finally { this.owner.setInputLock(false); }
+  }
+
+  restore() {
+    try {
+      if (!this.previous) return;
+      const live = manualImprovement.getComposerByKey(this.destination.key) ?? this.owner;
+      live.replace(draft => this.matches(draft) ? this.original : draft);
+    } finally { this.unlock(); }
+  }
+
+  get visible() { return this.previous !== ""; }
 }
 
 /** Insert through the captured handle; submit only its unchanged, visible draft. */
@@ -92,37 +199,26 @@ export async function deliverToComposer(
   };
   if (!current()) return false;
   const liveAtStart = resolveLiveComposer();
-  const before = liveAtStart.draft;
-  const fromOffset = options.offset ?? before.text.length;
-  const toOffset = options.endOffset ?? fromOffset;
-  const explicit = options.explicitOffset ?? (options.offset !== undefined && options.offset !== null);
-  const planned = insertIntoDraftText(before.text, text, fromOffset, toOffset, { explicit });
-  const splitsMention = before.mentions.some(
-    (item) => (item.from < planned.offset && item.to > planned.offset)
-      || (item.from < planned.endOffset && item.to > planned.endOffset),
-  );
-  if (!planned.piece || splitsMention) return false;
-  const delta = planned.piece.length - (planned.endOffset - planned.offset);
-  const expected = {
-    text: planned.text,
-    mentions: before.mentions.flatMap((item) => {
-      if (item.to <= planned.offset) return [item];
-      if (item.from >= planned.endOffset) return [{ ...item, from: item.from + delta, to: item.to + delta }];
-      return [];
-    }),
-    attachments: before.attachments,
-  };
-  const initialSignature = draftSignature(before);
+  const preview = destination.preview;
+  const before = preview?.original ?? liveAtStart.draft;
+  const fromOffset = preview ? preview.from : options.offset ?? before.text.length;
+  const toOffset = preview ? preview.to : options.endOffset ?? fromOffset;
+  const explicit = preview ? preview.explicit : options.explicitOffset ?? (options.offset !== undefined && options.offset !== null);
+  const change = planInsertion(before, text, fromOffset, toOffset, explicit);
+  if (!change) return false;
+  const { planned, expected } = change;
+  const initialSignature = draftSignature(liveAtStart.draft);
+  if (preview && !preview.matches(liveAtStart.draft)) return false;
   const expectedSignature = draftSignature(expected);
   manualImprovement.clear(key);
   liveAtStart.replace((draft) => current() && draftSignature(draft) === initialSignature ? expected : draft);
   const deadline = Date.now() + (options.timeoutMs ?? 1500);
-  while (current() && draftSignature(resolveLiveComposer().draft) === initialSignature && Date.now() < deadline) {
+  while (initialSignature !== expectedSignature && current() && draftSignature(resolveLiveComposer().draft) === initialSignature && Date.now() < deadline) {
     await new Promise((resolve) => setTimeout(resolve, 25));
   }
   const liveAfter = resolveLiveComposer();
   if (!current() || draftSignature(liveAfter.draft) !== expectedSignature) return false;
-  const shouldAutoSend = options.autoSend && initialSignature === destination.draft && selectionUnchanged();
+  const shouldAutoSend = options.autoSend && draftSignature(before) === destination.draft && selectionUnchanged();
   if (!shouldAutoSend) {
     const editor = options.editor ?? (currentComposerRoute() === route ? findEditorForComposerKey(key) : null);
     if (editor) {

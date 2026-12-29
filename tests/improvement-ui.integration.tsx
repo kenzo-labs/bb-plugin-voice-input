@@ -204,12 +204,13 @@ test("submission clears tracked dictation so an in-flight edit cannot resurrect 
   assert.equal(manualImprovement.get(current.key), undefined);
 });
 
-test("app registers the native composer action and banner", async () => {
+test("live words use native text effects and leave banners for improvements and errors", async () => {
   const app = await loadPluginApp(() => import("../app.tsx"));
   const customization = app.composerCustomizations.find((item) => item.id === "dictation-improvement");
   assert.deepEqual(customization?.scopes, ["thread", "new-thread"]);
   assert.equal(customization?.actions?.[0]?.id, "improve-dictation");
-  assert.deepEqual(customization?.banners?.map((b) => b.id), ["improvement-result", "voice-error-recovery", "live-transcript"]);
+  assert.deepEqual(customization?.banners?.map((b) => b.id), ["improvement-result", "voice-error-recovery"]);
+  assert.ok(customization?.richText?.effects?.some((effect) => effect.id === "vi-tail"));
   assert.deepEqual(app.contentScripts.map((item) => item.id), ["voice-input-lifecycle"]);
 });
 

@@ -56,3 +56,19 @@ test("fast finish requires opt-in and preserves the user's recognition pipeline"
     assert.equal(getDictationSettings().fastFinish, undefined);
   }
 });
+
+test("TinyASR mode and language are independent from the fallback engine", () => {
+  const local = { engine: "whisper", language: "de", tinyLanguage: "uk", livePreview: true, saveRecordings: false };
+  publishDictationSettings({ ...local, tinyEnabled: true, fastFinish: true });
+  assert.equal(getDictationSettings().previewLanguage, "uk");
+  assert.equal(getDictationSettings().fastFinish?.language, "uk");
+  publishDictationSettings({ ...local, tinyEnabled: true, fastFinish: false });
+  assert.equal(getDictationSettings().previewLanguage, "uk");
+  assert.equal(getDictationSettings().fastFinish, undefined);
+  publishDictationSettings({ ...local, tinyEnabled: false, fastFinish: true });
+  assert.equal(getDictationSettings().previewLanguage, undefined);
+  assert.equal(getDictationSettings().fastFinish, undefined);
+  publishDictationSettings({ ...local, engine: "openai", tinyEnabled: true, fastFinish: true });
+  assert.equal(getDictationSettings().previewLanguage, undefined);
+  assert.equal(getDictationSettings().livePreview, false);
+});
