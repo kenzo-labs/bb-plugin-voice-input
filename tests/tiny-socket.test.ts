@@ -94,3 +94,21 @@ test("cancel while opening a socket drops pending frames and suppresses fallback
   assert.deepEqual(http, []);
   assert.deepEqual(sent, []);
 });
+
+test("remote backlog keeps PCM order, sends once and drains before final text", async () => {
+  const { tinySocket } = await import("../src/tiny-socket.ts");
+  const calls: string[] = [];
+  const handler = tinySocket({
+    async request(input) {
+      calls.push(input.action === "push" ? Buffer.from(input.pcm as Uint8Array).toString("hex") : input.action);
+      return { ready: true, text: input.action === "finish" ? "done" : "" };
+    },
+  });
+  const url = new URL("https://example.test/tiny-stream?language=ru&hostId=host_a");
+  const route = handler({ url, request: new Request(url), headers: new Headers() });
+  const socket = { readyState: 1, close() {}, send() {} };
+  route.onOpen!(socket);
+  for (const n of [1, 2, 3, 4]) route.onMessage!(socket, new Uint8Array([n, 0]));
+  await route.onMessage!(socket, "finish");
+  assert.deepEqual(calls, ["start", "0100020003000400", "finish", "cancel"]);
+});

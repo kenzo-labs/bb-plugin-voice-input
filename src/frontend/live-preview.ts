@@ -7,7 +7,7 @@ export function monitorSpeech(ctx: AudioContext, source: AudioNode, publish: (te
   const options = getDictationSettings().fastFinish;
   if (!options) return;
   const processor = ctx.createScriptProcessor(4096, 1, 1);
-  const stream = tinyStreamSession(options.language, options.place, publish, options.terms);
+  const stream = tinyStreamSession(options.language, options.place, publish, options.terms, options.hostId);
   let finishing = false;
   let stopped = false;
 

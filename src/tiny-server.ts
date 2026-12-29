@@ -7,16 +7,17 @@ import { join } from "node:path";
 import { z } from "zod";
 import type { StoredSettings } from "./settings-store.ts";
 import { streamLanguages } from "./model-hub.ts";
-import { tinyAssets, tinyBase, createTinyDecoder } from "./tiny-decoder.ts";
+import { assetsFor, tinyBase, createTinyDecoder } from "./tiny-decoder.ts";
 
 export const tinyStream = {
   input: z.object({
     action: z.enum(["status", "install", "start", "push", "finish", "cancel"]),
     id: z.string().uuid().optional(),
     language: z.enum(streamLanguages).optional(),
+    hostId: z.string().min(1).max(200).optional(),
     pcm: z.string().max(256000).optional(),
   }).strict(),
-  output: z.object({ ready: z.boolean(), text: z.string().optional() }),
+  output: z.object({ ready: z.boolean(), warm: z.boolean().optional(), text: z.string().optional() }),
 };
 
 // Read and inflate weights off the BB event loop. Each session owns its WASM heap.
@@ -76,12 +77,11 @@ function openDecoder(dir: string, paths: string[], language: string, terms: bool
 }
 
 export function tinyServer(dir: string, launch = openDecoder) {
-  const paths = tinyAssets.map(([, hash]) => join(dir, hash));
-  let assets: Promise<boolean> | undefined;
-  async function prepare(install: boolean) {
+  const assets = new Map<string, Promise<boolean>>();
+  async function prepare(language: string, install: boolean) {
     await mkdir(dir, { recursive: true });
-    const results = await Promise.all(tinyAssets.map(async ([path, hash], i) => {
-      const file = paths[i];
+    const results = await Promise.all(assetsFor(language).map(async ([path, hash]) => {
+      const file = join(dir, hash);
       const valid = (bytes: Uint8Array) => createHash("sha256").update(bytes).digest("hex") === hash;
       if (await readFile(file).then(valid, () => false)) return true;
       if (!install) return false;
@@ -96,16 +96,18 @@ export function tinyServer(dir: string, launch = openDecoder) {
     }));
     return results.every(Boolean);
   }
-  async function ready(install: boolean): Promise<boolean> {
-    const current = assets ??= prepare(install);
+  async function ready(language: string, install: boolean): Promise<boolean> {
+    const key = assetsFor(language)[1][1];
+    const current = assets.get(key) ?? prepare(language, install);
+    assets.set(key, current);
     try {
       if (await current) return true;
     } catch (error) {
-      if (assets === current) assets = undefined;
+      if (assets.get(key) === current) assets.delete(key);
       throw error;
     }
-    if (assets === current) assets = undefined;
-    return install ? ready(true) : false;
+    if (assets.get(key) === current) assets.delete(key);
+    return install ? ready(language, true) : false;
   }
 
   type Session = {
@@ -136,6 +138,7 @@ export function tinyServer(dir: string, launch = openDecoder) {
       if (s === spare) discardSpare();
       if (s.id && sessions.get(s.id) === s) close(s.id);
     };
+    const paths = assetsFor(language).map(([, hash]) => join(dir, hash));
     s.worker = launch(dir, paths, language, terms, text => {
       if (!s.id) clearTimeout(s.timer);
       s.loaded = true;
@@ -148,7 +151,8 @@ export function tinyServer(dir: string, launch = openDecoder) {
   async function warm() {
     if (!warmLanguage || disposed || spare || sessions.size) return;
     try {
-      if (!await ready(false) || !warmLanguage || disposed || spare || sessions.size) return;
+      const target = warmLanguage;
+      if (!await ready(target, false) || target !== warmLanguage || disposed || spare || sessions.size) return;
       const s: Session = {};
       load(s, warmLanguage);
       spare = s;
@@ -158,8 +162,8 @@ export function tinyServer(dir: string, launch = openDecoder) {
     }
   }
 
-  function configure({ tinyPlace, tinyLanguage, tinyTerms }: Pick<StoredSettings, "tinyPlace" | "tinyLanguage" | "tinyTerms">) {
-    const language = tinyPlace === "server" ? tinyLanguage : undefined;
+  function configure({ tinyPlace, tinyLanguage, tinyTerms, tinyWarm = true }: Pick<StoredSettings, "tinyPlace" | "tinyLanguage" | "tinyTerms"> & { tinyWarm?: boolean }) {
+    const language = tinyPlace === "server" && tinyWarm ? tinyLanguage : undefined;
     if (language !== warmLanguage || terms !== tinyTerms) discardSpare();
     warmLanguage = language;
     terms = tinyTerms;
@@ -180,12 +184,12 @@ export function tinyServer(dir: string, launch = openDecoder) {
     }
   }
 
-  async function request({ action, id, language, pcm }: Omit<z.infer<typeof tinyStream.input>, "pcm"> & { pcm?: string | Uint8Array }) {
+  async function request({ action, id, language, pcm }: Omit<z.infer<typeof tinyStream.input>, "pcm"> & { pcm?: string | Uint8Array }): Promise<z.infer<typeof tinyStream.output>> {
     if (disposed && action !== "cancel") throw new Error("TinyASR session closed");
     if (action === "status" || action === "install") {
-      const installed = await ready(action === "install");
+      const installed = await ready(language ?? "auto", action === "install");
       if (action === "install") void warm();
-      return { ready: installed };
+      return { ready: installed, warm: warmLanguage === (language ?? "auto") && !!spare?.loaded };
     }
     if (!id) throw new Error("Missing session ID");
     if (action === "cancel") {
@@ -207,7 +211,7 @@ export function tinyServer(dir: string, launch = openDecoder) {
     s.timer = setTimeout(() => close(id), start ? 75000 : 30000);
     try {
       if (start && !s.worker) {
-        await ready(true);
+        await ready(requested, true);
         if (sessions.get(id) !== s) return { ready: false };
         load(s, requested);
       }

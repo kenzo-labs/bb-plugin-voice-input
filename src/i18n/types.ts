@@ -7,6 +7,18 @@ export type Dictionary = {
   language: { label: string; auto: string };
 
   tiny: {
+    auto: string;
+    location: string;
+    install: string;
+    installed: string;
+    offline: string;
+    keepWarm: string;
+    warm: string;
+    warmHint: string;
+    coldHint: string;
+    deviceHint: string;
+    serverHint: string;
+    machineHint: string;
     failed: string;
     engine: string;
     device: string;

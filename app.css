@@ -164,42 +164,40 @@ body > #bb-voice-active-bar {
 }
 .vi-settings select option { background: var(--background); }
 .vi-settings :focus-visible { outline: 2px solid var(--vi-accent); outline-offset: 2px; }
-.vi-models { min-width: 0; padding: 0; border: 0; }
-.vi-models legend { padding: 0 0 10px; font-size: 14px; font-weight: 550; }
-.vi-model {
-  display: flex;
-  align-items: center;
+.vi-models {
+  min-width: 0;
+  display: grid;
+  padding: 0 16px;
   border: 1px solid var(--vi-line);
-  padding-inline-end: 14px;
-  position: relative;
+  border-radius: 16px;
+  background: var(--card, transparent);
 }
-.vi-model:first-of-type { border-radius: 14px 14px 0 0; }
-.vi-model:last-of-type { border-radius: 0 0 14px 14px; }
-.vi-model + .vi-model { margin-top: -1px; }
-.vi-model:hover { background: color-mix(in srgb, currentColor 3%, transparent); }
-.vi-model:has(:checked) {
-  background: color-mix(in srgb, var(--vi-accent) 5%, transparent);
-  border-color: color-mix(in srgb, var(--vi-accent) 28%, transparent);
-  z-index: 1;
-}
-.vi-model label {
-  flex: 1;
-  cursor: pointer;
+.vi-pack {
   display: flex;
   align-items: center;
-  padding: 13px 15px;
-  font-size: 14px;
-  font-weight: 550;
-  gap: 13px;
+  gap: 12px;
+  padding: 16px 0;
+  border-bottom: 1px solid var(--vi-line);
+  margin-bottom: 10px;
 }
-.vi-model label:after { content: ""; position: absolute; inset: 0; }
-.vi-model input { order: 1; position: absolute; right: 15px; width: 16px; height: 16px; accent-color: var(--vi-accent); }
-.vi-model svg { color: var(--muted-foreground); }
-.vi-model input:checked + svg { color: var(--vi-accent); }
-.vi-model small { display: block; font-size: 12px; color: var(--muted-foreground); font-weight: 400; }
-.vi-readiness { font-size: 12px; color: var(--muted-foreground); margin-right: 32px; max-width: 36cqw; gap: 6px; }
-.vi-readiness button { position: relative; color: var(--vi-accent); cursor: pointer; min-height: 32px; }
-.vi-readiness[data-ready=true]::before { content: ""; background: #16ad77; width: 6px; height: 6px; border-radius: 50%; }
+.vi-pack svg { color: var(--vi-accent); flex: none; }
+.vi-pack-title { display: grid; gap: 2px; font-size: 15px; }
+.vi-pack-title strong { font-weight: 600; }
+.vi-pack-title small, .vi-readiness, .vi-route { color: var(--muted-foreground); font-size: 12px; }
+.vi-readiness { margin-inline-start: auto; gap: 6px; max-width: 42%; }
+.vi-readiness button {
+  color: var(--vi-accent); cursor: pointer; min-height: 34px;
+  font-weight: 550; padding: 5px 12px; border-radius: 9px;
+  background: color-mix(in srgb, var(--vi-accent) 9%, transparent);
+}
+.vi-readiness:is([data-state=ready],[data-state=warm])::before {
+  content: ""; flex: none; background: #16ad77; width: 7px; height: 7px; border-radius: 50%;
+}
+.vi-readiness[data-state=warm]::before { box-shadow: 0 0 0 3px #16ad771a; }
+.vi-models .vi-tiny-language { padding-block: 5px; }
+.vi-models .vi-tiny-language select { width: min(46%, 245px); height: 35px; padding: 0 8px; min-width: 0; border: 1px solid var(--vi-line); }
+.vi-route { margin: 4px 0 15px; line-height: 1.5; }
+.vi-models .vi-toggle { border-top: 1px solid var(--vi-line); padding: 15px 0; }
 .vi-toggle { flex-direction: row-reverse; justify-content: space-between; cursor: pointer; gap: 18px; }
 .vi-toggle [role=checkbox] {
   width: 34px;
@@ -241,10 +239,17 @@ body > #bb-voice-active-bar {
   }
   .vi-settings :is(.vi-shortcut,.vi-row) select { width: 100%; min-width: 0; }
 }
-@container (max-width: 320px) {
-  .vi-model label { padding-inline: 9px; gap: 8px; }
-  .vi-model svg { display: none; }
-  .vi-readiness { margin-right: 24px; }
+@container (max-width: 420px) {
+  .vi-models { padding-inline: 12px; }
+  .vi-models .vi-tiny-language select { width: 52%; }
+  .vi-readiness { max-width: 39%; }
+  .vi-pack { gap: 9px; }
+  .vi-pack svg { width: 25px; }
+}
+@container (max-width: 335px) {
+  .vi-models .vi-tiny-language { align-items: stretch; flex-direction: column; gap: 4px; }
+  .vi-models .vi-tiny-language select { width: 100%; max-width: 100%; }
+  .vi-pack svg { display: none; }
 }
 [data-promptbox-action-row]:has(> #bb-voice-active-bar) > :not(#bb-voice-active-bar) {
   visibility: hidden;

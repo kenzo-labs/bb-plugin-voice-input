@@ -5,7 +5,7 @@ import { models, type StreamPlace } from "../model-hub.ts";
 export type DictationSettings = {
   livePreview: boolean;
   previewLanguage?: string;
-  fastFinish?: { fillers: boolean; quotes: boolean; language: string; place: StreamPlace; terms: boolean; vocabulary: string[] };
+  fastFinish?: { fillers: boolean; quotes: boolean; language: string; place: StreamPlace; hostId?: string; terms: boolean; vocabulary: string[] };
   aiPassEnabled: boolean;
   aiPassTrigger: "automatic" | "manual";
   aiPassMode: "terms" | "intent";
@@ -74,6 +74,7 @@ export function publishDictationSettings(settings: Record<string, unknown>) {
     fastFinish: {
       fillers: settings.cleanupFillers !== false,
       quotes: settings.cleanupQuotes !== false,
+      ...(place === "server" && settings.tinyHost ? { hostId: String(settings.tinyHost) } : {}),
       language, place, terms: settings.tinyTerms !== false,
       vocabulary: settings.vocabularyRepair === false ? [] : parseVocabulary(String(settings.vocabulary ?? "")),
     },

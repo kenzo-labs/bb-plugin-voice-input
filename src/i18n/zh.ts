@@ -5,6 +5,18 @@ export const zh: Dictionary = {
   language: { auto: "与 BB 相同", label: "界面语言" },
 
   tiny: {
+    auto: "自动 · EN, RU, UK",
+    location: "运行位置",
+    install: "安装",
+    installed: "已安装",
+    offline: "离线",
+    keepWarm: "将模型保留在内存中",
+    warm: "已预热",
+    warmHint: "启动更快。录音间隔也会占用内存。",
+    coldHint: "每次录音时加载模型。",
+    deviceHint: "音频仅在当前浏览器中处理。",
+    serverHint: "音频由你的 BB 服务器处理。",
+    machineHint: "BB 服务器将音频转发到所选机器。",
     failed: "下载失败",
     engine: "听写模型",
     device: "本机",

@@ -4,9 +4,9 @@ Kenzo Labs fork of [BB Voice Input by Kirill Vechkasov](https://github.com/VKiri
 
 Dictation updates the BB editor directly at the captured selection. The editor locks while provisional words are visible. Tap ↵ while speaking to send the final transcript, or ✓ to keep it as a draft. The centered waveform responds to your voice. Cancel leaves the draft unchanged.
 
-**Kenzo Voice → Dictation model** lists the two TinyASR locations. Choose **On device** to keep speech in the browser or **BB server** to send mono PCM to your BB instance. Both use a single session for live text and final words. The file transcription service keeps its separate engine. Incomplete streams never trigger a second engine or automatic submission.
+In **Settings → Kenzo Voice**, choose a language and where to run recognition. The plugin maps 94 language, dialect and script options to 37 verified TinyASR packages. The browser can process speech on device, or stream audio to your BB server. Selecting a connected machine routes audio through BB to that machine. Keep the active server or machine model in memory for faster starts. Turning this off releases the idle model. The file transcription service keeps its separate engine. Incomplete streams never trigger a second engine or automatic submission.
 
-On first use the selected location downloads about 40 MB from a [pinned TinyASR revision](https://github.com/dkaraush/tinyasr/tree/8bdecc4d2bdd3eb53f3c7961372f8b102ea86dd0), including TinyASR (GPL-3.0-or-later), TinyLID and [Silero VAD](https://github.com/snakers4/silero-vad) (MIT). Only static files are requested from GitHub. Downloads are verified and cached. Auto selects Russian, English or Ukrainian once from the opening speech. Optional term corrections normalize BB and LLM and respect the vocabulary. TinyASR skips audio history and automatic AI editing.
+On first use the selected location downloads about 37–47 MB from a [pinned TinyASR revision](https://github.com/dkaraush/tinyasr/tree/8bdecc4d2bdd3eb53f3c7961372f8b102ea86dd0), including TinyASR (GPL-3.0-or-later), TinyLID and [Silero VAD](https://github.com/snakers4/silero-vad) (MIT). Only static files are requested from GitHub. Downloads are verified and cached. Auto selects Russian, English or Ukrainian once from the opening speech. Optional term corrections normalize BB and LLM and respect the vocabulary. TinyASR skips audio history and automatic AI editing.
 
 Requires **BB 0.48.1+ / Plugin SDK 0.6.104+**.
 
@@ -20,7 +20,7 @@ npm run build
 bb plugin install .
 ```
 
-Open **Settings → Kenzo Voice**. Select the device or BB server and tap the microphone in the composer. The model downloads on first use. A long press of right Option on macOS or right Ctrl on Windows also starts dictation.
+Open **Settings → Kenzo Voice**. Select a language and location and tap the microphone in the composer. The model downloads on first use. A long press of right Option on macOS or right Ctrl on Windows also starts dictation.
 
 **Shortcuts and sending**, **Vocabulary and text** and **Interface** contain optional preferences. File transcription and its CLI are separate from these microphone controls.
 

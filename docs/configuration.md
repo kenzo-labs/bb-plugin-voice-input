@@ -2,7 +2,9 @@
 
 # Configuration
 
-Open **Settings → Kenzo Voice** to choose TinyASR on your device or the BB server. Speech language, live text and English terms sit below the model list. Expand the sections below them for shortcuts, sending, vocabulary and interface preferences. See [dictation settings](#dictation-and-recordings) for defaults.
+Open **Settings → Kenzo Voice**. Choose **Speech language** and **Run on**. The language determines the package. Install it at the selected location or let it download on first use. The status distinguishes an installed package from an unused decoder already loaded into memory.
+
+On device keeps audio in the current browser. BB server processes audio directly. Selecting an enrolled machine forwards audio from BB to that host. A machine that goes offline interrupts the recording. The target stays fixed throughout the recording. Settings are shared across clients of the same BB instance, while each browser has its own device cache.
 
 ## File Recognition Engines
 
@@ -106,9 +108,11 @@ Key selection rules:
 | `hotkeyWinAlt`, `hotkeyWinCtrl`, `hotkeyWinShift`, `hotkeyWinMeta` | `false` | modifiers on Windows |
 | `silenceStopSeconds` | `0` | stop on silence, 0–10 s; `0` means off |
 | `autoSend` | `false` | auto-send after insertion |
-| `streamModel` | `tinyasr` | The single streaming engine for chat dictation. The device and server appear as separate rows. |
-| `tinyLanguage` | `auto` | Detect once from speech or force `ru`, `en` or `uk`. |
+| `streamModel` | `tinyasr` | The single streaming engine for chat dictation. |
+| `tinyLanguage` | `auto` | Auto chooses English, Russian or Ukrainian. Other options use the explicit recognition tag in `src/speech-packs.ts`. |
 | `tinyPlace` | `device` | Run on this device or set `server` to stream PCM to BB. |
+| `tinyHost` | `""` | With server processing, an empty value runs on BB itself. A machine ID routes sessions to that host. |
+| `tinyWarm` | `true` | Keep one unused decoder loaded on the selected server or machine. Device mode does not reserve memory. |
 | `tinyTerms` | `true` | Normalize spoken BB and LLM in the draft and final result. |
 | `livePreview` | `true` | Display live text inside the composer. Hiding it keeps TinyASR streaming. |
 | `sendOnEnterDuringTranscription` | `false` | `Enter` and `Escape` control an active recording, see [Keys During Dictation](usage.md#keys-during-dictation) |
@@ -119,7 +123,7 @@ Key selection rules:
 | `saveRecordings` | `true` | keep file service recordings on the machine |
 | `keepDays` | `14` | how many days to keep recordings, 0–3650; `0` means never delete |
 
-A settings change is validated as a whole: if even one field in the change is invalid, none of them is saved. Changes limited to the five streaming settings above skip delivery to recognition machines.
+A settings change is validated as a whole: if even one field in the change is invalid, none of them is saved. Changes limited to the streaming settings above skip delivery to recognition machines.
 
 ## Where Data Is Stored
 

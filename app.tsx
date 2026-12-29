@@ -1,13 +1,14 @@
 import "./app.css";
 import { voiceEffects } from "./src/frontend/composer-delivery";
 import { useCallback, useEffect, useRef, useState, useSyncExternalStore } from "react";
-import { definePluginApp, UrlLink, useRealtime, useRpc } from "@get-bb/plugin-sdk/app";
+import { definePluginApp, useRealtime, useRpc } from "@get-bb/plugin-sdk/app";
 import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
 import { Checkbox } from "@/components/ui/checkbox";
 import type { rpcContract } from "./server";
 import { dictionary, LANGUAGE_NAMES, UI_LANGUAGES, type Dictionary } from "./src/i18n/index";
 import { dictationBehaviorFromSettings, publishDictationBehavior } from "./src/frontend/dictation-behavior";
+import { speechNames, speechPack } from "./src/speech-packs";
 import { models, modelPatch, type StreamPlace } from "./src/model-hub";
 import { startTinyPreview, tinyModelCached } from "./src/frontend/tiny-preview";
 import { publishDictationSettings, tinyOptions } from "./src/frontend/dictation-settings";
@@ -192,40 +193,64 @@ function HotkeySettings({
   );
 }
 
-function ModelStatus({ place, t }: { place: StreamPlace; t: Dictionary }) {
+function ModelStatus({ place, hostId, language, keepWarm, t }: {
+  place: StreamPlace; hostId?: string; language: string; keepWarm: boolean; t: Dictionary;
+}) {
   const rpc = useRpc<typeof rpcContract>();
-  const [model, setModel] = useState<"checking" | "ready" | "missing" | "loading" | "error">("checking");
+  const [state, setState] = useState<"checking" | "ready" | "warm" | "missing" | "loading" | "error">("checking");
+  const [attempt, setAttempt] = useState(0);
   useEffect(() => {
     let disposed = false;
     let worker: Worker | undefined;
-    const finish = (ready: boolean) => {
-      worker?.terminate();
-      if (!disposed) setModel(ready ? "ready" : "error");
-    };
-    if (place === "server" && (model === "checking" || model === "loading")) {
-      void rpc.call("tinyStream", { action: model === "checking" ? "status" : "install" })
-        .then(({ ready }) => { if (!disposed) setModel(ready ? "ready" : "missing"); })
-        .catch(() => finish(false));
-    } else if (model === "checking") {
-      void tinyModelCached().then(cached => {
-        if (!disposed) setModel(cached ? "ready" : "missing");
-      }).catch(() => finish(false));
-    } else if (model === "loading") {
+    let timer: ReturnType<typeof setTimeout>;
+    let checks = 0;
+    async function check(install: boolean) {
       try {
-        worker = startTinyPreview("auto", () => finish(true), () => {}, () => finish(false));
-      } catch { finish(false); }
+        if (place === "server") {
+          const status = await rpc.call("tinyStream", { action: install ? "install" : "status", language, ...(hostId ? { hostId } : {}) });
+          if (disposed) return;
+          setState(keepWarm && status.warm ? "warm" : status.ready ? "ready" : "missing");
+          if (status.ready && keepWarm && !status.warm && checks++ < 6) {
+            timer = setTimeout(() => void check(false), 1200);
+          }
+        } else {
+          if (install) {
+            await new Promise<void>((resolve, reject) => {
+              worker = startTinyPreview(language, resolve, () => {}, reject);
+            });
+            worker?.terminate();
+          }
+          const cached = await tinyModelCached(language);
+          if (!disposed) setState(cached ? "ready" : install ? "error" : "missing");
+        }
+      } catch {
+        worker?.terminate();
+        if (!disposed) setState("error");
+      }
     }
-    return () => { disposed = true; worker?.terminate(); };
-  }, [model, place, rpc]);
-
+    void check(attempt > 0);
+    return () => { disposed = true; clearTimeout(timer); worker?.terminate(); };
+  }, [attempt, hostId, language, place, rpc, keepWarm]);
+  const pack = speechPack(language);
+  const size = Math.ceil((pack.bytes + 6700850) / 1000000);
   return (
-    <span className="vi-readiness" data-ready={model === "ready"} aria-live="polite">
-      {model === "missing" || model === "error" ? (
-        <button type="button" onClick={() => setModel("loading")}>
-          {model === "error" ? t.voice.errorRetry : t.voice.errorDownload + " · 40 MB"}
-        </button>
-      ) : model === "ready" ? t.status.ready : t.status.loading}
-    </span>
+    <div className="vi-pack">
+      <svg width="32" height="32" viewBox="0 0 32 32" fill="none" stroke="currentColor"
+        strokeWidth="2.4" strokeLinecap="round" aria-hidden="true">
+        <path d="M4 14v4m5-9v14m5-19v24m5-17v10m5-14v18m5-11v4" />
+      </svg>
+      <div className="vi-pack-title">
+        <strong>TinyASR</strong>
+        <small>{pack.id.toUpperCase().replaceAll("-", " · ")}　{size} MB</small>
+      </div>
+      <span className="vi-readiness" data-state={state} aria-live="polite">
+        {state === "missing" || state === "error" ? (
+          <button type="button" onClick={() => { setState("loading"); setAttempt(n => n + 1); }}>
+            {state === "error" ? t.voice.errorRetry : t.tiny.install}
+          </button>
+        ) : state === "warm" ? t.tiny.warm : state === "ready" ? t.tiny.installed : t.status.loading}
+      </span>
+    </div>
   );
 }
 
@@ -234,41 +259,63 @@ function TinySettings({ t, values, save }: {
   values: SettingsValues;
   save: (patch: SettingsValues) => Promise<void>;
 }) {
-  const { model, language } = tinyOptions(values);
-  const labels = { auto: t.general.languageAuto, ru: "Русский", en: "English", uk: "Українська" };
+  const rpc = useRpc<typeof rpcContract>();
+  const [machines, setMachines] = useState<{ id: string; name: string; online: boolean }[]>([]);
+  useEffect(() => {
+    let disposed = false;
+    function refreshMachines() {
+      void rpc.call("tinyMachines", null).then(list => {
+        if (!disposed) setMachines(list);
+      }).catch(() => {});
+    }
+    refreshMachines();
+    window.addEventListener("focus", refreshMachines);
+    return () => { disposed = true; window.removeEventListener("focus", refreshMachines); };
+  }, [rpc]);
+  const { place, language } = tinyOptions(values);
+  const hostId = place === "server" && values.tinyHost ? String(values.tinyHost) : undefined;
+  const target = hostId ?? place;
+  const keepWarm = place === "server" && values.tinyWarm !== false;
+  const unavailable = hostId && !machines.some(item => item.id === hostId && item.online);
+  const options = Object.entries(speechNames).map(([value, label]) => ({ value, label }))
+    .sort((a, b) => a.label.localeCompare(b.label, frontendLanguage()));
   return (
     <>
-      <fieldset className="vi-models">
-        <legend>{t.tiny.engine}</legend>
-        {models.map(item => (
-          <div className="vi-model" key={item.id + item.place}>
-            <label>
-              <input type="radio" name="vi-dictation-model" value={item.id + "-" + item.place}
-                checked={item === model} onChange={() => void save(modelPatch(item))} />
-              <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor"
-                strokeWidth="1.7" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
-                {item.place === "server" ? (
-                  <><rect x="3" y="3" width="18" height="7" rx="2" /><rect x="3" y="14" width="18" height="7" rx="2" />
-                    <path d="M7 6.5h1M7 17.5h1" /></>
-                ) : (
-                  <><rect x="3" y="4" width="18" height="13" rx="2" /><path d="M9 21h6m-3-4v4" /></>
-                )}
-              </svg>
-              <span>{item.title}<small>{t.tiny[item.place]}</small></span>
-            </label>
-            <ModelStatus place={item.place} t={t} />
-          </div>
-        ))}
-      </fieldset>
-      <label className="vi-tiny-language">
-        {t.general.speechLanguage}
-        <Select value={language} onChange={tinyLanguage => void save({ tinyLanguage })}
-          options={model.languages.map(value => ({ value, label: labels[value] }))} />
-      </label>
+      <section className="vi-models" aria-label={t.tiny.engine}>
+        <ModelStatus key={JSON.stringify([target, language, keepWarm, values.tinyTerms])}
+          place={place} language={language} hostId={hostId} keepWarm={keepWarm} t={t} />
+        <label className="vi-tiny-language">
+          {t.general.speechLanguage}
+          <Select value={language} onChange={tinyLanguage => void save({ tinyLanguage })}
+            options={[{ value: "auto", label: t.tiny.auto }, ...options]} />
+        </label>
+        <label className="vi-tiny-language">
+          {t.tiny.location}
+          <select value={target} onChange={e => {
+            const id = e.target.value;
+            const model = models.find(item => item.place === id) ?? models[1];
+            void save({ ...modelPatch(model), tinyHost: id === model.place ? "" : id });
+          }}>
+            <option value="device">{t.tiny.device}</option>
+            <option value="server">{t.tiny.server}</option>
+            {hostId && !machines.some(item => item.id === hostId) &&
+              <option value={hostId} disabled>{t.tiny.offline}</option>}
+            {machines.map(item => (
+              <option key={item.id} value={item.id} disabled={!item.online}>
+                {item.name}{item.online ? "" : " · " + t.tiny.offline}
+              </option>
+            ))}
+          </select>
+        </label>
+        <p className="vi-route">{unavailable ? t.tiny.offline : hostId ? t.tiny.machineHint :
+          place === "device" ? t.tiny.deviceHint : t.tiny.serverHint}</p>
+        {place === "server" && (
+          <Toggle label={t.tiny.keepWarm} hint={keepWarm ? t.tiny.warmHint : t.tiny.coldHint}
+            checked={keepWarm} onChange={tinyWarm => void save({ tinyWarm })} />
+        )}
+      </section>
       <Toggle label={t.dictation.livePreview} checked={values.livePreview !== false}
         onChange={livePreview => void save({ livePreview })} />
-      <Toggle label={t.tiny.terms} hint={t.tiny.examples} checked={values.tinyTerms !== false}
-        onChange={tinyTerms => void save({ tinyTerms })} />
     </>
   );
 }
@@ -445,6 +492,8 @@ function VoiceInputSettings() {
         </details>
         <details>
           <summary>{t.tiny.text}</summary>
+          <Toggle label={t.tiny.terms} hint={t.tiny.examples} checked={values.tinyTerms !== false}
+            onChange={tinyTerms => void save({ tinyTerms })} />
           <textarea
             className="min-h-24 w-full rounded-md border bg-background p-2 text-sm"
             value={vocabulary}
@@ -501,17 +550,6 @@ function VoiceInputSettings() {
             checked={values.showDictationErrors !== false}
             onChange={(next) => void save({ showDictationErrors: next })}
           />
-          <div className="mt-2 flex flex-col gap-1 border-t pt-3 text-xs text-muted-foreground">
-            <span>{t.credits.borrowed}</span>
-            <span>
-              {t.credits.authorship}{" "}
-              <UrlLink href="https://voica.ru/">{t.credits.website}</UrlLink>
-              {" · "}
-              <UrlLink href="https://github.com/Inhum/voica">{t.credits.source}</UrlLink>
-              {" · "}
-              <UrlLink href="https://github.com/Inhum">{t.credits.author}</UrlLink>
-            </span>
-          </div>
         </details>
       </div>
     </div>

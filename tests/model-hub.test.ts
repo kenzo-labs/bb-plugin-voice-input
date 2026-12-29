@@ -57,3 +57,23 @@ test("server sends ordered PCM once and flushes the last short frame before fini
   assert.equal(Buffer.concat(pcm).length, 100002);
   assert.equal(Buffer.concat(pcm).readInt16LE(100000), 2);
 });
+
+test("every offered language resolves to its verified model and preserves its machine", async () => {
+  const { speechPacks, streamLanguages } = await import("../src/speech-packs.ts");
+  const { assetsFor } = await import("../src/tiny-decoder.ts");
+  assert.equal(new Set(streamLanguages).size, streamLanguages.length);
+  assert.equal(speechPacks.length, 37);
+  for (const pack of speechPacks) {
+    for (const tinyLanguage of Object.keys(pack.names)) {
+      const patch = sanitizePatch({ tinyLanguage, tinyWarm: false, tinyHost: "host_a", tinyPlace: "server" });
+      assert.equal(patch.tinyLanguage, tinyLanguage);
+      assert.equal(patch.tinyWarm, false);
+      publishDictationSettings(patch);
+      const opts = getDictationSettings().fastFinish!;
+      assert.equal(opts.hostId, "host_a");
+      assert.deepEqual(assetsFor(opts.language)[1], ["models/" + pack.id + ".tzf.gz", pack.hash]);
+    }
+  }
+  assert.throws(() => assetsFor("../other"));
+  assert.equal(mergeSettings({ tinyPlace: "server" }).tinyWarm, true);
+});

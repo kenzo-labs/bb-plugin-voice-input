@@ -5,6 +5,18 @@ export const ja: Dictionary = {
   language: { auto: "BB に合わせる", label: "表示言語" },
 
   tiny: {
+    auto: "自動 · EN, RU, UK",
+    location: "実行先",
+    install: "インストール",
+    installed: "インストール済み",
+    offline: "オフライン",
+    keepWarm: "モデルをメモリに保持",
+    warm: "読込済み",
+    warmHint: "起動が速くなります。録音の合間もメモリを使用します。",
+    coldHint: "録音開始時に毎回モデルを読み込みます。",
+    deviceHint: "音声はこのブラウザ内で処理されます。",
+    serverHint: "BB サーバーが音声を処理します。",
+    machineHint: "BB サーバーが選択したマシンに音声を転送します。",
     failed: "取得失敗",
     engine: "音声入力モデル",
     device: "この端末",

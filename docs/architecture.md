@@ -73,11 +73,13 @@ bb-plugin-voice-input/
 
 ### Server warm-up
 
-When server dictation is selected and the verified assets are cached, the plugin loads one unused decoder for the configured language and term preferences. Warming never downloads assets. A recording takes exclusive ownership of the decoder, even if it is still starting. Parallel recordings get separate workers. After the last recording finishes or is cancelled, the used decoder is discarded and a fresh one loads in the background. Switching to device mode releases the idle decoder. A failed warm-up leaves normal on-demand loading available.
+When warm-up is enabled on the server or selected machine and the verified assets are cached, the plugin loads one unused decoder for the configured language and term preferences. Warming never downloads assets. A recording takes exclusive ownership of the decoder, even if it is still starting. Parallel recordings get separate workers. After the last recording finishes or is cancelled, the used decoder is discarded and a fresh one loads in the background. Switching to device mode releases the idle decoder. A failed warm-up leaves normal on-demand loading available.
+
+An enrolled host runs the same decoder pool inside the plugin host worker. The server refreshes the selected machine’s warm configuration every two minutes. Switching hosts releases the previous spare when reachable. Worker shutdown disposes remaining sessions. The browser selects a language from `src/speech-packs.ts`, which pins SHA-256 digests and sizes. Shared assets are reused across packages.
 
 ### Server dictation transport
 
-A recording opens a same-origin WebSocket at `/api/v1/plugins/kenzo-voice/http/tiny-stream` with BB's default authentication. The server allocates the session ID internally. After the transport acknowledges with `ready`, the browser sends binary mono PCM16 frames as they arrive, including the prefix buffered during connection. The server serializes decoder calls, emits changed previews and flushes once on `finish`. Only the final response can authorize delivery. The socket closes on completion or cancellation.
+A recording opens a same-origin WebSocket at `/api/v1/plugins/kenzo-voice/http/tiny-stream` with BB's default authentication. The server allocates the session ID internally. After the transport acknowledges with `ready`, the browser sends binary mono PCM16 frames as they arrive, including the prefix buffered during connection. The server serializes decoder calls, emits changed previews and flushes once on `finish`. Only the final response can authorize delivery. The socket closes on completion or cancellation. A machine session pins its host ID at start. The BB server joins any queued PCM frames in order before each machine RPC, up to 96,000 bytes.
 
 If the upgrade fails or takes over 1.8 seconds, the browser uses the existing ordered `tinyStream` RPC for the recording. A disconnect after the handshake interrupts dictation without replay or automatic submission. Device mode never opens the audio socket.
 

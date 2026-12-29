@@ -225,6 +225,7 @@ test("the single model list and collapsed preferences save independently", async
     pluginId: "voice-input",
     rpc: {
       recorderSettings: () => ({ settings }),
+      tinyMachines: () => [{ id: "host_test", name: "Laptop", online: true }],
       tinyStream: () => ({ ready: true }),
       updateSettings: (patch) => {
         patches.push(patch);
@@ -233,13 +234,21 @@ test("the single model list and collapsed preferences save independently", async
       },
     },
   });
-  const choices = await slot.findAllByRole("radio");
-  assert.deepEqual(choices.map(el => (el as HTMLInputElement).value), ["tinyasr-device", "tinyasr-server"]);
+  const target = await slot.findByRole("combobox", { name: "Run on" });
+  await slot.findByRole("option", { name: "Laptop" });
   assert.doesNotMatch(slot.container.textContent ?? "", /Whisper|GigaAM|Groq|OpenAI|Google/);
-  assert.equal((choices[0] as HTMLInputElement).checked, true);
-  await act(async () => fireEvent.click(choices[1]));
-  assert.equal((choices[1] as HTMLInputElement).checked, true);
-  assert.deepEqual(patches.splice(0), [{ streamModel: "tinyasr", tinyPlace: "server" }]);
+  assert.equal((target as HTMLSelectElement).value, "device");
+  assert.equal(slot.queryByText("Keep model in memory"), null);
+  await act(async () => fireEvent.change(target, { target: { value: "host_test" } }));
+  assert.deepEqual(patches.splice(0), [{ streamModel: "tinyasr", tinyPlace: "server", tinyHost: "host_test" }]);
+  await act(async () => fireEvent.click(slot.getByText("Keep model in memory")));
+  assert.deepEqual(patches.splice(0), [{ tinyWarm: false }]);
+  const languages = slot.container.querySelector(".vi-models select")!;
+  await act(async () => fireEvent.change(languages, { target: { value: "fr" } }));
+  assert.match(slot.container.textContent ?? "", /FR · DE/);
+  assert.deepEqual(patches.splice(0), [{ tinyLanguage: "fr" }]);
+  await act(async () => fireEvent.change(target, { target: { value: "server" } }));
+  assert.deepEqual(patches.splice(0), [{ streamModel: "tinyasr", tinyPlace: "server", tinyHost: "" }]);
   fireEvent.click(slot.getByText("Interface"));
   const confirmation = slot.getByRole("checkbox", { name: "Show dictation confirmation" });
   const errors = slot.getByRole("checkbox", { name: "Show dictation errors" });

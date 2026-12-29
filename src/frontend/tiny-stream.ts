@@ -1,10 +1,10 @@
 import { startTinyPreview } from "./tiny-preview.ts";
 import type { StreamPlace } from "../model-hub.ts";
 
-async function rpc(action: string, id: string, language: string, pcm?: string) {
+async function rpc(action: string, id: string, language: string, pcm?: string, hostId?: string) {
   const response = await fetch("/api/v1/plugins/kenzo-voice/rpc/tinyStream", {
     method: "POST", headers: { "content-type": "application/json" },
-    body: JSON.stringify({ action, id, language, pcm }),
+    body: JSON.stringify({ action, id, language, pcm, hostId }),
     signal: AbortSignal.timeout(action === "start" ? 70000 : 15000),
   });
   if (!response.ok) throw new Error("TinyASR unavailable");
@@ -15,7 +15,7 @@ async function rpc(action: string, id: string, language: string, pcm?: string) {
 }
 
 // Never mix audio from different models or retry a lost stream on another engine.
-export function tinyStreamSession(language: string, place: StreamPlace, publish: (text: string) => void, terms = true) {
+export function tinyStreamSession(language: string, place: StreamPlace, publish: (text: string) => void, terms = true, hostId?: string) {
   const id = crypto.randomUUID();
   let worker: Worker | undefined;
   let socket: WebSocket | undefined;
@@ -39,7 +39,7 @@ export function tinyStreamSession(language: string, place: StreamPlace, publish:
     clearTimeout(connecting);
     worker?.terminate();
     socket?.close();
-    if (http && text === null) void rpc("cancel", id, language).catch(() => {});
+    if (http && text === null) void rpc("cancel", id, language, undefined, hostId).catch(() => {});
     resolve(text);
   }
   function preview(text: string) {
@@ -80,9 +80,9 @@ export function tinyStreamSession(language: string, place: StreamPlace, publish:
           const bytes = new Uint8Array(samples.buffer);
           let binary = "";
           for (let i = 0; i < bytes.length; i += 8192) binary += String.fromCharCode(...bytes.subarray(i, i + 8192));
-          preview(await rpc("push", id, language, btoa(binary)));
+          preview(await rpc("push", id, language, btoa(binary), hostId));
         }
-        if (!closed && finishing) close(await rpc("finish", id, language));
+        if (!closed && finishing) close(await rpc("finish", id, language, undefined, hostId));
       }
     } catch { close(); }
     finally { busy = false; }
@@ -100,13 +100,14 @@ export function tinyStreamSession(language: string, place: StreamPlace, publish:
     const previous = socket;
     socket = undefined;
     previous?.close();
-    void rpc("start", id, language).then(started, () => close());
+    void rpc("start", id, language, undefined, hostId).then(started, () => close());
   }
   if (place === "server") {
     try {
       const url = new URL("/api/v1/plugins/kenzo-voice/http/tiny-stream", location.href);
       url.protocol = url.protocol === "https:" ? "wss:" : "ws:";
       url.searchParams.set("language", language);
+      if (hostId) url.searchParams.set("hostId", hostId);
       const ws = socket = new WebSocket(url.href);
       connecting = setTimeout(fallback, 1800);
       ws.onerror = ws.onclose = fallback;

@@ -5,6 +5,18 @@ export const fr: Dictionary = {
   language: { auto: "Comme BB", label: "Langue de l’interface" },
 
   tiny: {
+    auto: "Auto · EN, RU, UK",
+    location: "Exécution",
+    install: "Installer",
+    installed: "Installé",
+    offline: "Hors ligne",
+    keepWarm: "Garder le modèle en mémoire",
+    warm: "Chargé",
+    warmHint: "Démarrage plus rapide. Utilise de la mémoire entre les enregistrements.",
+    coldHint: "Chargement au début de chaque enregistrement.",
+    deviceHint: "L’audio reste dans ce navigateur.",
+    serverHint: "Votre serveur BB traite l’audio.",
+    machineHint: "Votre serveur BB transmet l’audio à cette machine.",
     failed: "Échec du téléchargement",
     engine: "Modèle de dictée",
     device: "Sur l’appareil",

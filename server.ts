@@ -5,6 +5,7 @@
 // Плагин регистрирует сервис «kenzo-voice» с transcribe() и реализует
 // распознавание в host.ts; здесь живут настройки, CLI и доставка на машины.
 import { type BbPluginApi } from "@get-bb/plugin-sdk";
+import { hostContract } from "./src/host-contract.js";
 import { tinySocket } from "./src/tiny-socket.js";
 import { tinyServer, tinyStream } from "./src/tiny-server.js";
 import { readFile } from "node:fs/promises";
@@ -75,6 +76,10 @@ const KEY_SLOTS = [
 export const rpcContract = defineRpcContract({
   // The recorder must not wait for Python package checks on cold start.
   tinyStream,
+  tinyMachines: {
+    input: z.null(),
+    output: z.array(z.object({ id: z.string(), name: z.string(), online: z.boolean() })),
+  },
   recorderSettings: {
     input: z.null(),
     output: z.object({ settings: z.record(z.string(), z.union([z.string(), z.number(), z.boolean()])) }),
@@ -222,12 +227,12 @@ export default async function plugin(bb: BbPluginApi) {
   async function writeSettings(patch: Partial<StoredSettings>): Promise<StoredSettings> {
     const next = { ...(await readSettings()), ...patch };
     await bb.storage.kv.set(SETTINGS_KEY, next);
-    tiny.configure(next);
+    configureSpeech(next);
     return next;
   }
 
   const host = bb.hosts.experimental_client({
-    contract: managementContract,
+    contract: hostContract,
     experimental_signals: hostSignals,
   });
 
@@ -442,11 +447,51 @@ export default async function plugin(bb: BbPluginApi) {
 
 
   const tiny = tinyServer(join(bb.server.experimental_dataDir, "plugins", bb.pluginId, "tinyasr"));
-  bb.onDispose(tiny.dispose);
-  tiny.configure(await readSettings());
-  bb.http.experimental_websocket("/tiny-stream", tinySocket(tiny));
+  let selected = "";
+  let speechConfig = { tinyLanguage: "auto", tinyTerms: true, tinyWarm: false };
+  function notifyMachine(hostId: string, active: boolean) {
+    const config = { ...speechConfig, tinyWarm: active && speechConfig.tinyWarm };
+    // A disconnected machine stays selected. Never reroute its audio.
+    void host.call("tinySpeech", { config }, { hostId }).catch(() => {});
+  }
+  function configureSpeech(settings: StoredSettings, startup = false) {
+    const { tinyLanguage, tinyTerms, tinyWarm, tinyHost, tinyPlace } = settings;
+    const previous = selected;
+    selected = tinyPlace === "server" ? tinyHost : "";
+    speechConfig = { tinyLanguage, tinyTerms, tinyWarm };
+    tiny.configure({ ...settings, tinyWarm: tinyWarm && !selected });
+    if (previous && previous !== selected) notifyMachine(previous, false);
+    if (selected && !startup) notifyMachine(selected, true);
+  }
+  // BB reclaims idle machine workers. Refresh only the explicitly warmed target.
+  function refreshWarmMachine() {
+    if (selected && speechConfig.tinyWarm) notifyMachine(selected, true);
+  }
+  configureSpeech(await readSettings(), true);
+  const firstWarm = setTimeout(refreshWarmMachine, CONFIG_PUSH_DELAY_MS);
+  const maintainWarm = setInterval(refreshWarmMachine, 120000);
+  bb.onDispose(() => {
+    clearTimeout(firstWarm);
+    clearInterval(maintainWarm);
+    tiny.dispose();
+  });
+
+  async function speechRequest(input: Parameters<typeof tiny.request>[0]) {
+    const { hostId, pcm, ...rest } = input;
+    if (input.action === "start" && (hostId ?? "") !== selected) throw new Error("Dictation target changed");
+    if (!hostId) return tiny.request(input);
+    const config = hostId === selected && ["start", "install", "status"].includes(input.action) ? speechConfig : undefined;
+    return host.call("tinySpeech", {
+      ...(config ? { config } : {}),
+      request: { ...rest, ...(pcm ? { pcm: typeof pcm === "string" ? pcm : Buffer.from(pcm).toString("base64") } : {}) },
+    }, { hostId, timeoutMs: 75000 });
+  }
+  bb.http.experimental_websocket("/tiny-stream", tinySocket({ request: speechRequest }));
   bb.rpc.register(rpcContract, {
-    tinyStream: tiny.request,
+    tinyStream: speechRequest,
+    tinyMachines: async () => (await bb.sdk.hosts.list()).map(item => ({
+      id: item.id, name: item.name, online: item.status === "connected",
+    })),
     recorderSettings: async () => ({ settings: { ...(await readSettings()) } }),
     uiLanguage: async () => ({ uiLanguage: (await readSettings()).uiLanguage }),
     state: async (input) => {
@@ -589,7 +634,7 @@ export default async function plugin(bb: BbPluginApi) {
       const changes = sanitizePatch(settingsPatch);
       await writeSettings(changes);
       // Selecting a streaming deployment never needs a connected recognition machine.
-      const recorderOnly = ["streamModel", "tinyPlace", "tinyTerms", "tinyLanguage", "livePreview"];
+      const recorderOnly = ["streamModel", "tinyPlace", "tinyTerms", "tinyLanguage", "tinyHost", "tinyWarm", "livePreview"];
       if (Object.keys(patch).some(key => !recorderOnly.includes(key))) await pushConfig();
       bb.realtime.publish("state-changed", { settings: true });
       return { saved: true };

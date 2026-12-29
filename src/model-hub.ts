@@ -1,6 +1,7 @@
 // One entry per selectable deployment. The file transcription service is separate.
 export const streamIds = ["tinyasr"] as const;
-export const streamLanguages = ["auto", "ru", "en", "uk"] as const;
+import { streamLanguages } from "./speech-packs.ts";
+export { streamLanguages };
 export const streamPlaces = ["device", "server"] as const;
 export type StreamPlace = typeof streamPlaces[number];
 

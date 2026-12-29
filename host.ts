@@ -10,6 +10,7 @@ import { hostname, platform } from "node:os";
 import { experimental_defineHostEntry } from "@get-bb/plugin-sdk/host";
 import { type EngineId, type VoiceConfig, voiceConfigSchema } from "./src/contract.js";
 import type { AiPassContext } from "./src/ai-pass-prompts.js";
+import { tinyServer } from "./src/tiny-server.js";
 import { hostContract } from "./src/host-contract.js";
 import { hostSignals } from "./src/contract.js";
 import { downloadModel } from "./src/download.js";
@@ -358,10 +359,25 @@ function monoWav(samples: Buffer) {
   return Buffer.concat([header, samples]);
 }
 
+// One decoder pool per BB worker, independent of file recognition and its keys.
+const speechWorkers = new WeakMap<AbortSignal, ReturnType<typeof tinyServer>>();
+
 export default experimental_defineHostEntry({
   contract: hostContract,
   experimental_signals: hostSignals,
   handlers: {
+    tinySpeech: async ({ request, config }, context) => {
+      const signal = context.lifecycle.signal;
+      let speech = speechWorkers.get(signal);
+      if (!speech) {
+        const worker = tinyServer(join(context.experimental_paths.dataDir, "tinyasr"));
+        speechWorkers.set(signal, worker);
+        signal.addEventListener("abort", worker.dispose, { once: true });
+        speech = worker;
+      }
+      if (config) speech.configure({ ...config, tinyPlace: "server" });
+      return request ? speech.request(request) : { ready: true };
+    },
     identify: async () => ({ hostname: hostname(), platform: platform() }),
 
     setSecret: async ({ name, value }, context) => {

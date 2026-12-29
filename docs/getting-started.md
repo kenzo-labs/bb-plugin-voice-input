@@ -12,7 +12,7 @@ npm run build
 bb plugin install .
 ```
 
-Open **Settings → Kenzo Voice** and choose one TinyASR location. **On device** processes speech in the browser. **BB server** streams audio to your BB instance. The first use downloads about 40 MB to the chosen location.
+Open **Settings → Kenzo Voice** and choose the speech language and a TinyASR location. **On device** processes speech in the browser. **BB server** streams audio to your BB instance. A connected machine receives audio through BB. The first use downloads about 37–47 MB to the chosen location.
 
 ## Verify
 

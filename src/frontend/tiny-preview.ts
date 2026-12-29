@@ -1,10 +1,10 @@
-import { createTinyDecoder, tinyAssets, tinyBase } from "../tiny-decoder.ts";
+import { createTinyDecoder, tinyAssets, assetsFor, tinyBase } from "../tiny-decoder.ts";
 // Serialized into a dedicated worker. It owns one WASM instance per recording,
 // so terminating it releases all audio, model memory and in-flight requests.
 function tinyWorker(base: string, cacheName: string, files: typeof tinyAssets, init: typeof createTinyDecoder) {
   async function asset(path: string, digest: string) {
     const url = base + path;
-    const cache = await self.caches.open(cacheName).catch(() => null);
+    const cache = await self.caches?.open(cacheName).catch(() => null);
     const cached = await cache?.match(url);
     const response = cached ?? await fetch(url, { credentials: "omit", referrerPolicy: "no-referrer" });
     if (!response.ok) throw new Error("Missing TinyASR asset");
@@ -38,15 +38,15 @@ function tinyWorker(base: string, cacheName: string, files: typeof tinyAssets, i
 
 const modelCache = "kenzo-voice-tinyasr-v1";
 
-export async function tinyModelCached() {
+export async function tinyModelCached(language = "auto") {
   if (typeof caches === "undefined") return false;
   const keys = await (await caches.open(modelCache)).keys();
-  return tinyAssets
+  return assetsFor(language)
     .every(([path]) => keys.some(key => key.url === tinyBase + path));
 }
 
 export function startTinyPreview(language: string, ready: () => void, publish: (text: string) => void, fail: () => void, final?: (text: string) => void, terms = true) {
-  const url = URL.createObjectURL(new Blob(["(", tinyWorker.toString(), ")(", JSON.stringify(tinyBase), ",", JSON.stringify(modelCache), ",", JSON.stringify(tinyAssets), ",", createTinyDecoder.toString(), ")"], { type: "text/javascript" }));
+  const url = URL.createObjectURL(new Blob(["(", tinyWorker.toString(), ")(", JSON.stringify(tinyBase), ",", JSON.stringify(modelCache), ",", JSON.stringify(assetsFor(language)), ",", createTinyDecoder.toString(), ")"], { type: "text/javascript" }));
   try {
     const worker = new Worker(url);
     worker.onerror = () => fail();

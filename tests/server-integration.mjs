@@ -389,3 +389,29 @@ test("server preloads only one unused decoder, isolates recordings and frees it 
   await tick();
   assert.ok(workers.every(worker => worker.terminated));
 });
+
+test("selected BB machine receives only its own TinyASR session, including binary socket frames", async () => {
+  const calls = [];
+  const { bb, harness } = createFakePluginHost({
+    pluginId: "kenzo-voice",
+    experimental_callHostRpc: async call => {
+      calls.push(call);
+      return { ready: true, text: call.input.request?.action === "finish" ? "final" : "" };
+    },
+  });
+  try {
+    await plugin(bb);
+    await harness.behavior.callRpc("updateSettings", { tinyPlace: "server", tinyHost: "host_a", tinyLanguage: "de", tinyWarm: false });
+    const ws = await harness.behavior.experimental_openWebSocket("/tiny-stream?language=de&hostId=host_a");
+    await ws.receive(new Uint8Array([5, 0]));
+    await harness.behavior.callRpc("updateSettings", { tinyHost: "", tinyWarm: true });
+    await ws.receive("finish");
+    assert.equal(JSON.parse(ws.sent.at(-1)).text, "final");
+    const messages = calls.filter(c => c.input.request);
+    assert.ok(messages.every(c => c.hostId === "host_a"));
+    assert.deepEqual(messages.slice(0, 3).map(c => c.input.request.action), ["start", "push", "finish"]);
+    assert.equal(messages[0].input.config.tinyWarm, false);
+    assert.equal(messages[1].input.request.pcm, "BQA=");
+    await assert.rejects(harness.behavior.callRpc("tinyStream", { action: "start", id: crypto.randomUUID(), hostId: "host_a" }));
+  } finally { await harness.lifecycle.dispose(); }
+});

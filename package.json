@@ -1,6 +1,6 @@
 {
   "name": "bb-plugin-kenzo-voice",
-  "version": "0.3.3",
+  "version": "0.4.0",
   "type": "module",
   "engines": {
     "bb": ">=0.48.1",
@@ -8,7 +8,7 @@
   },
   "bb": {
     "name": "Kenzo Voice",
-    "description": "Live dictation with TinyASR on your device or BB server.",
+    "description": "Dictate directly into chat drafts on your device, BB server or a connected machine.",
     "branding": {
       "icon": "Mic"
     },
@@ -45,7 +45,7 @@
     "tsx": "^4.23.15",
     "typescript": "^5.7.0"
   },
-  "description": "Live dictation with TinyASR on your device or BB server.",
+  "description": "Dictate directly into chat drafts on your device, BB server or a connected machine.",
   "repository": {
     "type": "git",
     "url": "https://github.com/kenzo-labs/bb-plugin-voice-input.git"
@@ -55,7 +55,9 @@
     "bb-plugin",
     "voice",
     "tinyasr",
-    "transcription"
+    "transcription",
+    "dictation",
+    "speech-to-text"
   ],
   "license": "MIT",
   "scripts": {
@@ -66,5 +68,36 @@
     "test:host": "node --test tests/host-*.integration.mjs",
     "test:server": "node --test tests/server-integration.mjs",
     "test:ui": "node --import tsx --test tests/*-ui.integration.*"
+  },
+  "files": [
+    "dist/*.js",
+    "dist/*.css",
+    "dist/*.json",
+    "dist/chunks/*.js",
+    "skills",
+    "PLUGIN_OVERVIEW.md",
+    "screenshots/kenzo-*.png",
+    "app.tsx",
+    "app.css",
+    "server.ts",
+    "host.ts",
+    "src",
+    "components",
+    "lib",
+    "hooks",
+    "scripts",
+    "python",
+    "tsconfig.json",
+    "docs"
+  ],
+  "bbMarketplace": {
+    "category": "thread-content",
+    "secondaryCategories": [
+      "utilities"
+    ],
+    "screenshots": [
+      "./screenshots/kenzo-dictation.png",
+      "./screenshots/kenzo-settings.png"
+    ]
   }
 }
