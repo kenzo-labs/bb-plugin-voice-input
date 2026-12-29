@@ -250,6 +250,10 @@ test("the single model list and collapsed preferences save independently", async
   await act(async () => fireEvent.change(target, { target: { value: "server" } }));
   assert.deepEqual(patches.splice(0), [{ streamModel: "tinyasr", tinyPlace: "server", tinyHost: "" }]);
   fireEvent.click(slot.getByText("Interface"));
+  const fold = slot.getByRole("checkbox", { name: /Collapse empty composer/ });
+  assert.equal(fold.getAttribute("aria-checked"), "false");
+  await act(async () => fireEvent.click(fold));
+  assert.deepEqual(patches.splice(0), [{ autoCollapse: true }]);
   const confirmation = slot.getByRole("checkbox", { name: "Show dictation confirmation" });
   const errors = slot.getByRole("checkbox", { name: "Show dictation errors" });
   assert.equal(confirmation.getAttribute("aria-checked"), "true");

@@ -85,6 +85,8 @@ export const ru: Dictionary = {
 
   dictation: {
     showDictationConfirmation: "Показывать подтверждение после диктовки",
+    autoCollapse: "Сворачивать пустое поле ввода",
+    autoCollapseHint: "При клике вне поля или через минуту бездействия. Микрофон остаётся под рукой.",
     showDictationErrors: "Показывать ошибки диктовки",
     fillers: "Убирать слова-паразиты",
     fillersHint: "Растянутое настоящее слово не удаляется, а распрямляется: «ну-у-у» → «ну».",

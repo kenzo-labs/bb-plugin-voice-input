@@ -126,6 +126,8 @@ export type Dictionary = {
     autoSendHint: string;
     showDictationConfirmation: string;
     showDictationErrors: string;
+    autoCollapse: string;
+    autoCollapseHint: string;
     silenceStop: string;
     silenceStopHint: string;
     silenceStopOff: string;

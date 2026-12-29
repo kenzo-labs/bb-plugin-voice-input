@@ -405,3 +405,24 @@ body > #bb-voice-active-bar {
   .vi-pack .vi-readiness { font-size: 11px; }
   .vi-hub-trigger { margin-inline-start: auto; }
 }
+
+/* A draft saved from the compact mic stays readable without opening the keyboard. */
+[data-vi-fold] [data-promptbox-compact] [data-promptbox-main]:not(:has(#bb-voice-active-bar)):has(.tiptap p:not(.is-editor-empty)) {
+  height: auto;
+  & [data-promptbox-editor-scroll] {
+    height: auto !important;
+    max-height: min(24dvh, 160px) !important;
+    padding-block: 10px;
+    overflow-y: auto;
+  }
+  & .tiptap {
+    white-space: pre-wrap !important;
+    max-height: none !important;
+    overflow: visible;
+  }
+  & .tiptap p {
+    display: block !important;
+    white-space: pre-wrap !important;
+    overflow-wrap: anywhere;
+  }
+}

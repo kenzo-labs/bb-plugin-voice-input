@@ -587,6 +587,12 @@ function VoiceInputSettings() {
         </details>
         <details>
           <summary>{t.tiny.interface}</summary>
+          <Toggle
+            label={t.dictation.autoCollapse}
+            hint={t.dictation.autoCollapseHint}
+            checked={values.autoCollapse === true}
+            onChange={autoCollapse => void save({ autoCollapse })}
+          />
           <label className="vi-tiny-language">
             <span className="text-xs text-muted-foreground">{t.language.label}</span>
             <Select

@@ -85,6 +85,8 @@ export const ja: Dictionary = {
 
   dictation: {
     showDictationConfirmation: "音声入力の完了通知を表示",
+    autoCollapse: "空の入力欄を折りたたむ",
+    autoCollapseHint: "入力欄の外をクリックするか、1分間操作しないと折りたたみます。マイクは表示されたままです。",
     showDictationErrors: "音声入力のエラーを表示",
     fillers: "「えー」「あのー」を取り除く",
     fillersHint: "引き伸ばされた本来の語は削らず、元の形に戻します。",

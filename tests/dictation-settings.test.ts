@@ -16,7 +16,7 @@ test("unknown settings do not enable manual editing", () => {
 test("legacy confirmed settings keep automatic editing", () => {
   publishDictationSettings({ aiPassEnabled: true });
   assert.deepEqual(getDictationSettings(), {
-    livePreview: true, previewLanguage: "auto",
+    livePreview: true, autoCollapse: false, previewLanguage: "auto",
     fastFinish: { fillers: true, quotes: true, language: "auto", place: "device", terms: true, vocabulary: [] },
     aiPassEnabled: true, aiPassTrigger: "automatic", aiPassMode: "terms", ready: true,
     showDictationConfirmation: true, showDictationErrors: true,

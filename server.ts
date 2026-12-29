@@ -643,7 +643,7 @@ export default async function plugin(bb: BbPluginApi) {
       const changes = sanitizePatch(settingsPatch);
       await writeSettings(changes);
       // Selecting a streaming deployment never needs a connected recognition machine.
-      const recorderOnly = ["streamModel", "tinyPlace", "tinyTerms", "tinyLanguage", "tinyHost", "tinyWarm", "livePreview"];
+      const recorderOnly = ["streamModel", "tinyPlace", "tinyTerms", "tinyLanguage", "tinyHost", "tinyWarm", "livePreview", "autoCollapse"];
       if (Object.keys(patch).some(key => !recorderOnly.includes(key))) await pushConfig();
       bb.realtime.publish("state-changed", { settings: true });
       return { saved: true };

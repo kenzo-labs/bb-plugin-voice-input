@@ -85,6 +85,8 @@ export const zh: Dictionary = {
 
   dictation: {
     showDictationConfirmation: "显示听写成功提示",
+    autoCollapse: "自动收起空输入框",
+    autoCollapseHint: "点击输入框外或一分钟无操作时收起，麦克风仍然可见。",
     showDictationErrors: "显示听写错误",
     fillers: "去掉口头语",
     fillersHint: "被拖长的真实词语会被还原，而不是删除。",

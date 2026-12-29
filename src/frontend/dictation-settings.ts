@@ -3,6 +3,7 @@ import { repairTerms } from "../term-repair.ts";
 import { models, type StreamPlace } from "../model-hub.ts";
 
 export type DictationSettings = {
+  autoCollapse: boolean;
   livePreview: boolean;
   previewLanguage?: string;
   fastFinish?: { fillers: boolean; quotes: boolean; language: string; place: StreamPlace; hostId?: string; terms: boolean; vocabulary: string[] };
@@ -14,6 +15,7 @@ export type DictationSettings = {
 };
 
 const DEFAULTS: DictationSettings = {
+  autoCollapse: false,
   livePreview: false,
   aiPassEnabled: false, aiPassTrigger: "automatic", aiPassMode: "terms",
   showDictationConfirmation: true,
@@ -71,6 +73,7 @@ export function publishDictationSettings(settings: Record<string, unknown>) {
   const nextContextDraft = settings.aiPassContextDraft !== false;
   const { language, place } = tinyOptions(settings);
   const next = {
+    autoCollapse: settings.autoCollapse === true,
     fastFinish: {
       fillers: settings.cleanupFillers !== false,
       quotes: settings.cleanupQuotes !== false,

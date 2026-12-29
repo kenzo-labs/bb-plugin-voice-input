@@ -85,6 +85,8 @@ export const de: Dictionary = {
 
   dictation: {
     showDictationConfirmation: "Diktatbestätigung anzeigen",
+    autoCollapse: "Leeres Eingabefeld einklappen",
+    autoCollapseHint: "Bei Klick außerhalb oder nach einer Minute Inaktivität. Das Mikrofon bleibt sichtbar.",
     showDictationErrors: "Diktatfehler anzeigen",
     fillers: "Füllwörter entfernen",
     fillersHint: "Ein gedehntes echtes Wort wird geglättet statt gelöscht.",

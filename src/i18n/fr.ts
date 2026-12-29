@@ -85,6 +85,8 @@ export const fr: Dictionary = {
 
   dictation: {
     showDictationConfirmation: "Afficher la confirmation de dictée",
+    autoCollapse: "Réduire le champ vide",
+    autoCollapseHint: "Lors d’un clic ailleurs ou après une minute d’inactivité. Le micro reste visible.",
     showDictationErrors: "Afficher les erreurs de dictée",
     fillers: "Supprimer les hésitations",
     fillersHint: "Un vrai mot étiré est remis droit au lieu d’être supprimé.",

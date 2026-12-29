@@ -85,6 +85,8 @@ export const en: Dictionary = {
 
   dictation: {
     showDictationConfirmation: "Show dictation confirmation",
+    autoCollapse: "Collapse empty composer",
+    autoCollapseHint: "When you click away or after a minute of inactivity. The mic stays visible.",
     showDictationErrors: "Show dictation errors",
     fillers: "Remove “uh”, “um”, “hmm”",
     fillersHint: "A stretched real word is straightened instead of dropped.",

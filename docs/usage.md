@@ -6,6 +6,8 @@ How to start and stop recording, where the text goes, and what happens to it aft
 
 ## How to Dictate
 
+**Settings → Kenzo Voice → Interface → Collapse empty composer** uses BB's compact layout where the collapse button is available. The empty composer folds when you click away or after a minute of inactivity. Tap the text area to expand it or use the mic directly. Kenzo Voice pauses folding during recording and recognition and keeps text drafts open. Leave Composer Auto-collapse disabled when using this mode so only one timer controls the composer.
+
 | Method | What happens |
 |--------|--------------|
 | Microphone button in the BB composer | tap to record, ↵ to send, ✓ to keep a draft, or × to cancel |

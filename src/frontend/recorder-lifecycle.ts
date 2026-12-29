@@ -1,4 +1,5 @@
 import { mountVoiceInputInterceptor } from "./voice-interceptor.ts";
+import { mountComposerFold } from "./composer-fold.ts";
 import { globalVoiceSession } from "./global-voice-session.ts";
 import { manualImprovement } from "./manual-improvement.ts";
 import {
@@ -9,9 +10,20 @@ import {
 export function mountRecorderLifecycle({ signal }: { signal?: AbortSignal } = {}) {
   const controller = new AbortController();
   const disposeInterceptor = mountVoiceInputInterceptor({ signal: controller.signal });
+  let disposeFold: (() => void) | undefined;
+  const syncFold = () => {
+    if (getDictationSettings().autoCollapse) {
+      disposeFold ??= mountComposerFold(document, globalVoiceSession);
+    } else {
+      disposeFold?.();
+      disposeFold = undefined;
+    }
+  };
+  syncFold();
   let generation = getDictationGeneration();
   let ready = getDictationSettings().ready;
   const unsubscribe = subscribeDictationSettings(() => {
+    syncFold();
     const next = getDictationGeneration();
     if (ready && next !== generation) {
       globalVoiceSession.cancelRecording();
@@ -28,6 +40,7 @@ export function mountRecorderLifecycle({ signal }: { signal?: AbortSignal } = {}
     controller.abort();
     signal?.removeEventListener("abort", dispose);
     unsubscribe();
+    disposeFold?.();
     disposeInterceptor();
     globalVoiceSession.cancelRecording();
     globalVoiceSession.clearFailedTranscriptions();
