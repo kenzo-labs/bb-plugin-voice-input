@@ -916,7 +916,8 @@ export function mountVoiceInputInterceptor({ signal }: { signal?: AbortSignal } 
     const targetTitle =
       snapshot.target?.threadTitle || (snapshot.target?.kind === "new-thread" ? words().voice.newChat : words().voice.chat);
     const isTranscribing = snapshot.state === "transcribing";
-    barElement.dataset.phase = snapshot.state;
+    const opening = snapshot.openingMic === true;
+    barElement.dataset.phase = opening ? "opening" : snapshot.state;
 
     const cancelBtn = barElement.querySelector<HTMLButtonElement>("#bb-voice-cancel-btn");
     if (cancelBtn) {
@@ -929,7 +930,7 @@ export function mountVoiceInputInterceptor({ signal }: { signal?: AbortSignal } 
       : globalVoiceSession.canSendToDestination();
     const stopBtn = barElement.querySelector<HTMLButtonElement>("#bb-voice-stop-btn");
     if (stopBtn) {
-      stopBtn.disabled = isTranscribing;
+      stopBtn.disabled = opening || isTranscribing;
       stopBtn.title = isTranscribing ? "" : words().voice.finishRecording;
       stopBtn.setAttribute("aria-label", isTranscribing ? words().voice.transcribing : words().voice.finishRecording);
     }
@@ -943,7 +944,7 @@ export function mountVoiceInputInterceptor({ signal }: { signal?: AbortSignal } 
     if (timerElement) timerElement.setAttribute("aria-live", "polite");
     if (confirmBtnElement) {
       confirmBtnElement.style.display = canQueueSend ? "flex" : "none";
-      confirmBtnElement.disabled = !canQueueSend || isSendQueued;
+      confirmBtnElement.disabled = opening || !canQueueSend || isSendQueued;
       confirmBtnElement.innerHTML = isSendQueued ? CHECK_SVG : SEND_SVG;
       if (canQueueSend) {
         confirmBtnElement.dataset.voiceSendBtn = isSendQueued ? "queued" : "ready";
@@ -957,7 +958,7 @@ export function mountVoiceInputInterceptor({ signal }: { signal?: AbortSignal } 
 
     // Обновляем таймер при необходимости
     if (timerElement) {
-      const nextText = isTranscribing ? transcribingLabel : formatDuration(globalVoiceSession.getDurationMs());
+      const nextText = opening ? words().voice.micOpening : isTranscribing ? transcribingLabel : formatDuration(globalVoiceSession.getDurationMs());
       if (timerElement.textContent !== nextText) {
         timerElement.textContent = nextText;
       }
@@ -1058,7 +1059,7 @@ export function mountVoiceInputInterceptor({ signal }: { signal?: AbortSignal } 
       }
 
       // Обновление таймера раз в кадр (меняет DOM только раз в секунду)
-      if (timerElement && snapshot.state === "recording") {
+      if (timerElement && snapshot.state === "recording" && !snapshot.openingMic) {
         const t = formatDuration(globalVoiceSession.getDurationMs());
         if (timerElement.textContent !== t) {
           timerElement.textContent = t;
@@ -1081,8 +1082,9 @@ export function mountVoiceInputInterceptor({ signal }: { signal?: AbortSignal } 
     const sendingPending = snapshot.sendingPending === true;
 
     // Запускаем пересчёт DOM только при смене статуса сессии или целевого чата
-    if (snapshot.state !== lastSessionState || targetId !== lastTargetId || sendingPending !== lastSendingPending) {
-      lastSessionState = snapshot.state;
+    const phase = snapshot.openingMic ? "opening" : snapshot.state;
+    if (phase !== lastSessionState || targetId !== lastTargetId || sendingPending !== lastSendingPending) {
+      lastSessionState = phase;
       lastTargetId = targetId;
       lastSendingPending = sendingPending;
 

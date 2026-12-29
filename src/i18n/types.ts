@@ -228,6 +228,7 @@ export type Dictionary = {
   voice: {
     destinationChanged: string;
     micError: string;
+    micOpening: string;
     micFailed: string;
     micDenied: string;
     micNotFound: string;

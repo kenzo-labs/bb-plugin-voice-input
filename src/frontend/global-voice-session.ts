@@ -52,6 +52,7 @@ export interface VoiceSessionSnapshot {
   target: VoiceTarget | null;
   error: string | null;
   preview?: string;
+  openingMic?: boolean;
   sendingPending?: boolean;
   retrying?: boolean;
   failedJobs: readonly FailedTranscriptionView[];
@@ -179,6 +180,7 @@ export class GlobalVoiceSession {
 
   private inline?: ComposerPreview;
   private recordingSettings?: ReturnType<typeof getDictationSettings>;
+  private pendingSettings?: Promise<void>;
   private stopPreview?: ReturnType<typeof monitorSpeech>;
   private audioContext: AudioContext | null = null;
   private analyser: AnalyserNode | null = null;
@@ -208,6 +210,7 @@ export class GlobalVoiceSession {
   private updateSnapshot(patch: Partial<VoiceSessionSnapshot>) {
     this.snapshot = { ...this.snapshot, ...patch };
     if (patch.state === "idle") {
+      this.snapshot.openingMic = false;
       this.snapshot.preview = "";
       this.inline?.restore();
       this.inline = undefined;
@@ -349,67 +352,85 @@ export class GlobalVoiceSession {
     }
     if (this.composerDestination) manualImprovement.clear(this.composerDestination.key);
     this.recordedChunks = [];
-    this.updateSnapshot({
-      state: "recording",
-      preview: "",
-      target,
-      durationMs: 0,
-      levels: [0, 0, 0, 0, 0],
-      error: null,
-      sendingPending: false,
-    });
-
     try {
-      const loading = !getDictationSettings().ready && typeof window !== "undefined" && !this.transcribeFn
-        ? loadDictationSettings(AbortSignal.timeout(2500)) : undefined;
-      const stream = await navigator.mediaDevices.getUserMedia({
-        audio: {
-          echoCancellation: true,
-          noiseSuppression: true,
-          autoGainControl: true,
-        },
+      const access = navigator.mediaDevices.getUserMedia({
+        audio: { echoCancellation: true, noiseSuppression: true, autoGainControl: true },
       });
-
-      if (loading) await loading;
+      this.updateSnapshot({
+        state: "recording",
+        openingMic: true,
+        preview: "",
+        target,
+        durationMs: 0,
+        levels: [0, 0, 0, 0, 0],
+        error: null,
+        sendingPending: false,
+      });
+      // Resume during the gesture, in parallel with browser/OS microphone startup.
+      try {
+        const AudioContextClass = window.AudioContext ||
+          (window as unknown as { webkitAudioContext: typeof AudioContext }).webkitAudioContext;
+        if (AudioContextClass) {
+          this.audioContext = new AudioContextClass();
+          if (this.audioContext.state === "suspended") void this.audioContext.resume().catch(() => {});
+        }
+      } catch { /* The file recorder can also work without Web Audio. */ }
+      const loading = !getDictationSettings().ready && !this.transcribeFn
+        ? loadDictationSettings(AbortSignal.timeout(2500)) : undefined;
+      const stream = await access;
       if (generation !== this.recordingGeneration) {
         for (const track of stream.getTracks()) track.stop();
         return false;
       }
-
-      const settings = this.recordingSettings = getDictationSettings();
       this.mediaStream = stream;
-      if (!this.transcribeFn && !settings.fastFinish) throw new Error(words().tiny.interrupted);
       this.mimeType = resolveAudioMimeType();
 
-      try {
-        const AudioContextClass =
-          window.AudioContext ||
-          (window as unknown as { webkitAudioContext: typeof AudioContext }).webkitAudioContext;
-        if (AudioContextClass) {
-          const audioCtx = new AudioContextClass();
-          this.audioContext = audioCtx;
-          if (audioCtx.state === "suspended") {
-            void audioCtx.resume();
-          }
-          const source = audioCtx.createMediaStreamSource(stream);
-          const analyser = audioCtx.createAnalyser();
-          analyser.fftSize = 256;
-          analyser.smoothingTimeConstant = 0.5;
-          source.connect(analyser);
-          this.analyser = analyser;
-          this.timeData = new Uint8Array(new ArrayBuffer(analyser.fftSize));
-          this.frequencyData = new Uint8Array(new ArrayBuffer(analyser.frequencyBinCount));
-          if (!this.transcribeFn && settings.fastFinish) {
-            this.stopPreview = monitorSpeech(audioCtx, source, (preview) => {
+      const audioCtx = this.audioContext;
+      if (audioCtx) {
+        const source = audioCtx.createMediaStreamSource(stream);
+        const analyser = audioCtx.createAnalyser();
+        analyser.fftSize = 256;
+        analyser.smoothingTimeConstant = 0.5;
+        source.connect(analyser);
+        this.analyser = analyser;
+        this.timeData = new Uint8Array(new ArrayBuffer(analyser.fftSize));
+        this.frequencyData = new Uint8Array(new ArrayBuffer(analyser.frequencyBinCount));
+        if (!this.transcribeFn) {
+          this.stopPreview = monitorSpeech(audioCtx, source, preview => {
+            const settings = this.recordingSettings;
+            if (generation === this.recordingGeneration && this.snapshot.state === "recording" &&
+                settings?.livePreview && settings.fastFinish) {
+              this.updateSnapshot({ preview: formatTerms(preview, settings.fastFinish) });
+            }
+          }, {
+            track: stream.getAudioTracks?.()[0],
+            onFrame: () => {
               if (generation === this.recordingGeneration && this.snapshot.state === "recording") {
-                if (settings.livePreview) {
-                  this.updateSnapshot({ preview: settings.fastFinish ? formatTerms(preview, settings.fastFinish) : preview });
-                }
+                this.startedAtMs = Date.now();
+                this.silence = createSilenceState(this.startedAtMs);
+                this.updateSnapshot({ openingMic: false });
               }
-            });
-          }
+            },
+          });
         }
-      } catch {}
+      }
+
+      if (loading && !getDictationSettings().ready) {
+        this.pendingSettings = loading.then(() => {
+          if (generation !== this.recordingGeneration) return;
+          this.pendingSettings = undefined;
+          this.recordingSettings = getDictationSettings();
+          if (!this.recordingSettings.fastFinish) {
+            this.cancelRecording();
+            this.notifyError(words().tiny.interrupted);
+            return;
+          }
+          this.stopPreview?.activate();
+        });
+      } else {
+        this.recordingSettings = getDictationSettings();
+        if (!this.transcribeFn && !this.recordingSettings.fastFinish) throw new Error(words().tiny.interrupted);
+      }
 
       const recorder = new MediaRecorder(stream, { mimeType: this.mimeType });
       this.mediaRecorder = recorder;
@@ -430,12 +451,20 @@ export class GlobalVoiceSession {
       };
 
       recorder.start(250);
-
-      this.startedAtMs = Date.now();
-      this.silence = createSilenceState(this.startedAtMs);
+      const openedAt = Date.now();
+      if (!this.stopPreview) {
+        this.startedAtMs = openedAt;
+        this.silence = createSilenceState(openedAt);
+        this.updateSnapshot({ openingMic: false });
+      }
 
       this.timerInterval = window.setInterval(() => {
-        if (this.startedAtMs !== null) {
+        if (this.snapshot.openingMic && Date.now() - openedAt > 6000) {
+          this.cancelRecording();
+          this.notifyError(words().voice.micFailed);
+          return;
+        }
+        if (this.startedAtMs !== null && this.snapshot.state === "recording") {
           let nextLevels = this.snapshot.levels;
           if (this.analyser && this.frequencyData) {
             this.analyser.getByteFrequencyData(this.frequencyData);
@@ -747,6 +776,10 @@ export class GlobalVoiceSession {
       return;
     }
 
+    if (this.snapshot.openingMic) {
+      this.cancelRecording();
+      return;
+    }
     const customTranscribeFn = typeof options === "function" ? options : options?.transcribeFn;
     const explicitForceSend = typeof options === "object" && options !== null && options.forceSend === true;
 
@@ -756,16 +789,22 @@ export class GlobalVoiceSession {
     const generation = this.recordingGeneration;
     const destination = this.composerDestination;
     const sourceRoot = this.sourceRoot;
+    const sendPending = explicitForceSend && destination !== null;
+    this.forceSendPending = sendPending;
+    this.updateSnapshot({ state: "transcribing", openingMic: false, sendingPending: sendPending });
+    if (this.pendingSettings) {
+      // Freeze the captured phrase at stop, even if its route is still loading.
+      this.stopPreview?.pause();
+      this.releaseMicrophone();
+      await this.pendingSettings;
+      if (generation !== this.recordingGeneration) return;
+    }
     const settings = this.recordingSettings ?? getDictationSettings();
     const passiveAutoSend =
       !(typeof options === "object" && options?.draftOnly) &&
       settings.ready &&
       this.behavior.autoSend &&
       !(settings.aiPassEnabled && (settings.aiPassTrigger === "manual" || settings.aiPassMode === "intent"));
-
-    const sendPending = explicitForceSend && destination !== null;
-    this.forceSendPending = sendPending;
-    this.updateSnapshot({ state: "transcribing", sendingPending: sendPending });
 
     const fast = customTranscribeFn || this.transcribeFn ? undefined : settings.fastFinish;
     const final = fast && duration >= 500 ? this.stopPreview?.finish() : undefined;
@@ -1128,6 +1167,7 @@ export class GlobalVoiceSession {
   private cleanupAudio() {
     this.stopPreview?.();
     this.stopPreview = undefined;
+    this.pendingSettings = undefined;
     this.recordingSettings = undefined;
     this.silence = null;
     this.recordingGeneration += 1;
@@ -1166,6 +1206,11 @@ export class GlobalVoiceSession {
     this.timeData = null;
     this.frequencyData = null;
 
+    this.releaseMicrophone();
+    this.startedAtMs = null;
+  }
+
+  private releaseMicrophone() {
     if (this.mediaStream) {
       for (const track of this.mediaStream.getTracks()) {
         try {
@@ -1174,7 +1219,6 @@ export class GlobalVoiceSession {
       }
       this.mediaStream = null;
     }
-    this.startedAtMs = null;
   }
 }
 

@@ -238,6 +238,7 @@ export const ja: Dictionary = {
   voice: {
     destinationChanged: "音声入力先が変わりました。テキストは挿入されませんでした。",
     micError: "マイクの録音エラー",
+    micOpening: "マイクを準備中…",
     micFailed: "マイクをオンにできませんでした",
     micDenied: "ブラウザでマイクへのアクセスがブロックされています",
     micNotFound: "マイクが見つかりません",

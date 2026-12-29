@@ -237,6 +237,7 @@ export const zh: Dictionary = {
   voice: {
     destinationChanged: "听写目标已更改。未插入任何文本。",
     micError: "麦克风录音出错",
+    micOpening: "正在开启麦克风…",
     micFailed: "无法打开麦克风",
     micDenied: "浏览器已阻止麦克风访问",
     micNotFound: "未找到麦克风",

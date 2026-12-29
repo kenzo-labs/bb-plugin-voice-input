@@ -123,6 +123,12 @@ body > #bb-voice-active-bar {
   height: 1px;
   clip-path: inset(50%);
 }
+#bb-voice-active-bar[data-phase="opening"] #bb-voice-clock {
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+#bb-voice-active-bar[data-phase="opening"] canvas,
 #bb-voice-active-bar[data-phase="transcribing"] canvas { visibility: hidden; }
 #bb-voice-active-bar #bb-voice-badge { width: auto; min-width: 0; max-width: 35cqw; }
 #bb-voice-active-bar:has(#bb-voice-badge[style*="display: flex"]) #bb-voice-center-wrap { visibility: hidden; }

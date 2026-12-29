@@ -239,6 +239,7 @@ export const fr: Dictionary = {
   voice: {
     destinationChanged: "La destination de la dictée a changé. Aucun texte inséré.",
     micError: "Erreur d'enregistrement du microphone",
+    micOpening: "Activation du micro…",
     micFailed: "Impossible d'activer le microphone",
     micDenied: "L'accès au microphone est bloqué dans le navigateur",
     micNotFound: "Microphone introuvable",

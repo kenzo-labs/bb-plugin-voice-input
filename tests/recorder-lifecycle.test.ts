@@ -460,3 +460,59 @@ test("failed TinyASR never uploads a clip, queues a retry or sends unconfirmed w
   assert.equal(session.getSnapshot().sendingPending, false);
   assert.equal(storage.has("bb.promptbox.contents-draft-3"), false);
 });
+
+test("microphone frames survive a late settings response, even if the user already stopped", async t => {
+  resetDictationSettings();
+  t.after(resetDictationSettings);
+  const input = stream();
+  const access = deferred<typeof input>();
+  const response = deferred<Response>();
+  const { session, recorders, advance } = browser(t, () => access.promise);
+  session.setTranscribeFn(null);
+  const calls = t.mock.method(globalThis, "fetch", () => response.promise);
+  let frame!: (event: unknown) => void;
+  const samples: number[] = [];
+  class LocalWorker {
+    onmessage!: (event: {data: unknown}) => void;
+    postMessage(data: unknown) {
+      if (data instanceof Int16Array) samples.push(data[0]!);
+      else if (data === "finish") queueMicrotask(() => this.onmessage({ data: { final: "hello" } }));
+      else queueMicrotask(() => this.onmessage({ data: true }));
+    }
+    terminate() {}
+  }
+  const old = Object.getOwnPropertyDescriptor(globalThis, "Worker");
+  Object.defineProperty(globalThis, "Worker", { value: LocalWorker, configurable: true });
+  t.after(() => old ? Object.defineProperty(globalThis, "Worker", old) : Reflect.deleteProperty(globalThis, "Worker"));
+  Object.assign(window, { AudioContext: class {
+    sampleRate = 16000;
+    createMediaStreamSource() { return { connect() {}, disconnect() {} }; }
+    createAnalyser() { return { frequencyBinCount: 128 }; }
+    createScriptProcessor() { return {
+      set onaudioprocess(fn: typeof frame) { frame = fn; }, connect() {}, disconnect() {},
+    }; }
+    close() {}
+  } });
+  const start = session.startRecording({ kind: "new-thread" });
+  assert.equal(session.getSnapshot().openingMic, true);
+  access.resolve(input);
+  await new Promise(resolve => setImmediate(resolve));
+  assert.equal(recorders[0]?.state, "recording");
+  const push = (value: number) => frame({ inputBuffer: { getChannelData: () => new Float32Array(8000).fill(value) } });
+  assert.equal(session.getSnapshot().openingMic, true);
+  push(.25);
+  assert.equal(session.getSnapshot().openingMic, false);
+  push(.5);
+  advance();
+  assert.deepEqual(samples, []);
+  const done = session.stopAndTranscribe({ draftOnly: true });
+  assert.equal(input.track.stops, 1);
+  push(.75);
+  response.resolve(Response.json({ settings: { tinyPlace: "device", tinyLanguage: "en" } }));
+  await start;
+  await done;
+  assert.deepEqual(samples, [8192, 16384]);
+  assert.equal(input.track.stops, 1);
+  assert.equal(calls.mock.callCount(), 1);
+  assert.equal(session.getSnapshot().state, "idle");
+});

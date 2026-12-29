@@ -239,6 +239,7 @@ export const de: Dictionary = {
   voice: {
     destinationChanged: "Das Diktatziel hat sich geändert. Es wurde nichts eingefügt.",
     micError: "Fehler bei der Mikrofonaufnahme",
+    micOpening: "Mikrofon startet…",
     micFailed: "Mikrofon konnte nicht aktiviert werden",
     micDenied: "Der Mikrofonzugriff ist im Browser blockiert",
     micNotFound: "Mikrofon nicht gefunden",

@@ -239,6 +239,7 @@ export const en: Dictionary = {
   voice: {
     destinationChanged: "The dictation destination changed. Nothing was inserted.",
     micError: "Microphone recording error",
+    micOpening: "Starting microphone…",
     micFailed: "Could not turn on the microphone",
     micDenied: "Microphone access is blocked in the browser",
     micNotFound: "Microphone not found",

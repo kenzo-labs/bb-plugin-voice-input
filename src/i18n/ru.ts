@@ -239,6 +239,7 @@ export const ru: Dictionary = {
   voice: {
     destinationChanged: "Место вставки диктовки изменилось. Текст не вставлен.",
     micError: "Ошибка записи с микрофона",
+    micOpening: "Включаю микрофон…",
     micFailed: "Не удалось включить микрофон",
     micDenied: "Доступ к микрофону заблокирован в браузере",
     micNotFound: "Микрофон не найден",
