@@ -42,7 +42,7 @@ test("registered composer UI inserts dictation, improves only the fragment, and 
   });
   let requests = 0;
   t.mock.method(globalThis, "fetch", async (url, init) => {
-    assert.equal(String(url), "/api/v1/plugins/voice-input/rpc/improveText");
+    assert.equal(String(url), "/api/v1/plugins/kenzo-voice/rpc/improveText");
     assert.deepEqual(JSON.parse(String(init?.body)), { text: "фаст апи", uiLanguage: "en" });
     requests += 1;
     return Response.json({ result: { ok: true, text: "FastAPI", error: null } });
@@ -209,7 +209,7 @@ test("app registers the native composer action and banner", async () => {
   const customization = app.composerCustomizations.find((item) => item.id === "dictation-improvement");
   assert.deepEqual(customization?.scopes, ["thread", "new-thread"]);
   assert.equal(customization?.actions?.[0]?.id, "improve-dictation");
-  assert.equal(customization?.banners?.[0]?.id, "improvement-result");
+  assert.deepEqual(customization?.banners?.map((b) => b.id), ["improvement-result", "voice-error-recovery", "live-transcript"]);
   assert.deepEqual(app.contentScripts.map((item) => item.id), ["voice-input-lifecycle"]);
 });
 

@@ -8,7 +8,7 @@ Common problems, their causes and what to do.
 
 | Symptom | What to check and do |
 |---------|----------------------|
-| Local engine setup reports that Python is missing | Install Python 3 on the recognition machine and repeat `bb voice-input setup` |
+| Local engine setup reports that Python is missing | Install Python 3 on the recognition machine and repeat `bb kenzo-voice setup` |
 | Setup reports that `ffmpeg` is missing | Install `ffmpeg` on the recognition machine and repeat the setup |
 | A cloud engine shows "needs key" | Pick a key from Env Catalog, type it into the settings or set an environment variable on the machine |
 | Error "Machine … is not among the connected ones" | The machine from `machine` or `--machine` is not connected to BB; connect it or clear the setting |
@@ -46,7 +46,7 @@ The plugin sends the message only if the draft has not changed since recording s
 
 ## Engine Ready but No Model Yet
 
-`bb voice-input setup` installs packages and reports readiness, but the model is downloaded on the first recognition. The first dictation may wait a long time for the download. Download the model in advance: `bb voice-input download`.
+`bb kenzo-voice setup` installs packages and reports readiness, but the model is downloaded on the first recognition. The first dictation may wait a long time for the download. Download the model in advance: `bb kenzo-voice download`.
 
 ## Models Live Outside the Plugin Folder
 
@@ -58,7 +58,7 @@ The plugin treats local engines as available on any macOS machine and does not c
 
 ## Settings and Keys on Different Machines
 
-Settings are stored on the BB server, while keys, recordings and history live on the recognition machine. Start debugging config and key delivery by checking which machine is selected (`bb voice-input status`).
+Settings are stored on the BB server, while keys, recordings and history live on the recognition machine. Start debugging config and key delivery by checking which machine is selected (`bb kenzo-voice status`).
 
 ## One Invalid Field Cancels the Whole Change
 

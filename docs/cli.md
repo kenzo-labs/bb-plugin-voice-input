@@ -2,34 +2,34 @@
 
 # CLI Commands
 
-The plugin registers the `bb voice-input` command group. Without a subcommand, `status` runs.
+The plugin registers the `bb kenzo-voice` command group. Without a subcommand, `status` runs.
 
 ## Command List
 
 | Command | What it does |
 |---------|--------------|
-| `bb voice-input status [--machine <name>]` | shows the data folder, the Python and `ffmpeg` paths, the number of recordings and the engine status |
-| `bb voice-input setup [whisper\|gigaam] [--reinstall] [--machine <name>]` | installs an engine on the machine (by default the one selected in the settings) and pushes the config |
-| `bb voice-input download [whisper\|gigaam] [--machine <name>]` | downloads the engine model in advance; at the end it shows the downloaded size, if known |
-| `bb voice-input transcribe <path> [--machine <name>]` | transcribes a file that **is already on the recognition machine** |
-| `bb voice-input history [N] [--machine <name>]` | prints the last N transcripts (1–200) |
-| `bb voice-input config [key value]` | without arguments shows the settings; with arguments changes one setting |
-| `bb voice-input apply-settings` | pushes the current settings to all connected machines |
+| `bb kenzo-voice status [--machine <name>]` | shows the data folder, the Python and `ffmpeg` paths, the number of recordings and the engine status |
+| `bb kenzo-voice setup [whisper\|gigaam] [--reinstall] [--machine <name>]` | installs an engine on the machine (by default the one selected in the settings) and pushes the config |
+| `bb kenzo-voice download [whisper\|gigaam] [--machine <name>]` | downloads the engine model in advance; at the end it shows the downloaded size, if known |
+| `bb kenzo-voice transcribe <path> [--machine <name>]` | transcribes a file that **is already on the recognition machine** |
+| `bb kenzo-voice history [N] [--machine <name>]` | prints the last N transcripts (1–200) |
+| `bb kenzo-voice config [key value]` | without arguments shows the settings; with arguments changes one setting |
+| `bb kenzo-voice apply-settings` | pushes the current settings to all connected machines |
 
 ## Examples
 
 ```sh
 # Status of the selected machine
-bb voice-input status
+bb kenzo-voice status
 
 # Install GigaAM on a specific machine, recreating the environment
-bb voice-input setup gigaam --reinstall --machine studio-mac
+bb kenzo-voice setup gigaam --reinstall --machine studio-mac
 
 # Switch the engine to Groq
-bb voice-input config engine groq
+bb kenzo-voice config engine groq
 
 # The last five transcripts
-bb voice-input history 5
+bb kenzo-voice history 5
 ```
 
 ## Behavior
@@ -50,5 +50,5 @@ bb voice-input history 5
 ## See Also
 
 - [Getting Started](getting-started.md) — the order of the first setup
-- [Configuration](configuration.md) — keys for `bb voice-input config`
+- [Configuration](configuration.md) — keys for `bb kenzo-voice config`
 - [API Reference](api.md) — the RPC methods behind these commands

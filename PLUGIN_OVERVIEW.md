@@ -3,11 +3,11 @@
 Dictation in BB runs on a machine you choose or through a cloud provider. If recognition fails, the original composer can offer to retry or download the recording from temporary browser memory.
 
 - **Pick the machine.** Recognition runs where you point it: the Mac with the models, or any connected machine when the cloud engines are enough.
-- **Five engines.** Whisper (MLX) and GigaAM v3 run locally, so audio never leaves your machine. Groq, OpenAI and Google run in the cloud and need only an API key. Switch engines with one click.
+- **Five engines.** Whisper (MLX) and GigaAM v3 run on the selected BB machine. Groq, OpenAI and Google run in the cloud and need only an API key. Switch engines with one click.
 - **Continuous multi-tab dictation.** Recording stays active while you navigate between threads, files, or settings. An in-place waveform bar tracks your speech, and the transcript is delivered directly to the chat where recording started.
 - **A term vocabulary.** List the names you use — tools, products, people. Garbled spellings are repaired by matching consonant skeletons, so "Mail X" becomes MLX without listing every variant.
 - **An optional AI correction pass.** Choose strict vocabulary repair or opt-in contextual editing. Improve and Undo edit just the last dictated fragment on demand. Works with any OpenAI-compatible endpoint; Groq, OpenCode Zen and OpenAI are preset.
-- **Optional dictation controls.** Stop after silence, or tap Send during recognition on mobile or desktop. The plugin sends only through the original unchanged composer. Auto-send stays off for on-demand/contextual AI editing. Live preview and native-recorder selection are deferred.
+- **Optional dictation controls.** Stop after silence, or tap Send during recognition on mobile or desktop. The plugin sends only through the original unchanged composer. Auto-send stays off for on-demand/contextual AI editing. Live previews show the latest words in the original chat with Whisper and GigaAM.
 - **Text cleanup.** Removes fillers such as "uh" and "um" and fixes quotes and spacing, with rules for Russian, English, German, French, Spanish, Portuguese and Italian. Each rule can be turned off.
 - **Recordings and models under control.** Set how many days recordings are kept, download a model in advance with progress, and see and delete models on disk.
 
@@ -18,10 +18,10 @@ Enter an API key directly in the plugin: it is stored on the recognition machine
 ## Setup
 
 1. Install the plugin.
-2. Run `bb settings ai-services set voice local-voice`.
-3. Pick an engine on the plugin page, or run `bb voice-input setup` to install a local one.
+2. Run `bb settings ai-services set voice kenzo-voice`.
+3. Pick an engine on the plugin page, or run `bb kenzo-voice setup` to install a local one.
 
-`bb voice-input status`, `history`, `download` and `transcribe` cover the same tasks from the terminal. The settings page is available in eight languages.
+`bb kenzo-voice status`, `history`, `download` and `transcribe` cover the same tasks from the terminal. The settings page is available in eight languages.
 
 ## Requirements
 

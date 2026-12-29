@@ -2,6 +2,7 @@
 // Живёт на уровне окна приложения (App-level singleton) и не зависит
 // от смены вкладок, роутинга или размонтирования компонентов PromptBox.
 
+import { monitorSpeech } from "./live-preview.ts";
 import { toast } from "sonner";
 import type { PluginComposerApi } from "@get-bb/plugin-sdk/app";
 import {
@@ -48,6 +49,7 @@ export interface VoiceSessionSnapshot {
   levels: number[];
   target: VoiceTarget | null;
   error: string | null;
+  preview?: string;
   sendingPending?: boolean;
   retrying?: boolean;
   failedJobs: readonly FailedTranscriptionView[];
@@ -172,6 +174,7 @@ export class GlobalVoiceSession {
   private allowQueuedSend = true;
   private activeRetry: object | null = null;
 
+  private stopPreview?: () => void;
   private audioContext: AudioContext | null = null;
   private analyser: AnalyserNode | null = null;
   private timeData: Uint8Array<ArrayBuffer> | null = null;
@@ -199,6 +202,7 @@ export class GlobalVoiceSession {
 
   private updateSnapshot(patch: Partial<VoiceSessionSnapshot>) {
     this.snapshot = { ...this.snapshot, ...patch };
+    if (patch.state === "idle") this.snapshot.preview = "";
     for (const listener of this.listeners) {
       listener();
     }
@@ -335,6 +339,7 @@ export class GlobalVoiceSession {
     this.recordedChunks = [];
     this.updateSnapshot({
       state: "recording",
+      preview: "",
       target,
       durationMs: 0,
       levels: [0, 0, 0, 0, 0],
@@ -377,6 +382,13 @@ export class GlobalVoiceSession {
           this.analyser = analyser;
           this.timeData = new Uint8Array(new ArrayBuffer(analyser.fftSize));
           this.frequencyData = new Uint8Array(new ArrayBuffer(analyser.frequencyBinCount));
+          if (getDictationSettings().livePreview) {
+            this.stopPreview = monitorSpeech(audioCtx, source, (preview) => {
+              if (generation === this.recordingGeneration && this.snapshot.state === "recording") {
+                this.updateSnapshot({ preview });
+              }
+            });
+          }
         }
       } catch {}
 
@@ -622,7 +634,7 @@ export class GlobalVoiceSession {
         (async (data) => {
           const timer = setTimeout(() => controller.abort(), 60_000);
           try {
-            const res = await fetch("/api/v1/plugins/voice-input/rpc/transcribeAudio", {
+            const res = await fetch("/api/v1/plugins/kenzo-voice/rpc/transcribeAudio", {
               method: "POST",
               headers: { "Content-Type": "application/json" },
               body: JSON.stringify(data),
@@ -1059,6 +1071,8 @@ export class GlobalVoiceSession {
   }
 
   private cleanupAudio() {
+    this.stopPreview?.();
+    this.stopPreview = undefined;
     this.silence = null;
     this.recordingGeneration += 1;
     const recorder = this.mediaRecorder;

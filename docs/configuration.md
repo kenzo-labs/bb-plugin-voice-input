@@ -2,7 +2,7 @@
 
 # Configuration
 
-All settings are changed on the **Voice Input** plugin page in BB or with `bb voice-input config <key> <value>`. The page is available in eight languages.
+All settings are changed on the **Voice Input** plugin page in BB or with `bb kenzo-voice config <key> <value>`. The page is available in eight languages.
 
 ## Recognition Engines
 
@@ -133,5 +133,5 @@ Cloud recognitions on the BB server (with a key from Env Catalog) keep no histor
 ## See Also
 
 - [Dictation and Text Processing](usage.md) — how the settings affect dictation
-- [CLI Commands](cli.md) — `bb voice-input config` and other commands
+- [CLI Commands](cli.md) — `bb kenzo-voice config` and other commands
 - [Architecture](architecture.md) — why settings and keys are stored in different places

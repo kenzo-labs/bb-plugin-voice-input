@@ -8,17 +8,17 @@ How to start and stop recording, where the text goes, and what happens to it aft
 
 | Method | What happens |
 |--------|--------------|
-| Microphone button in the BB composer | the first press starts recording, the second stops it and sends it for recognition |
+| Microphone button in the BB composer | press to record, then choose the checkmark to finish or × to cancel |
 | Holding the hotkey longer than 280 ms | recording runs while the key is held; release it and recording stops |
 | Two quick presses (the second within 420 ms) | recording continues hands-free until the next press |
 | A single short press with no second one | after 420 ms the recording is cancelled without recognition |
 
 The default hotkey is **right Option** on macOS and other systems and **right Ctrl** on Windows. Windows and the other systems have separate hotkey settings.
 
-Recordings shorter than 500 ms are discarded with a "too short" message. While recording, a bar with the sound waveform is shown above the composer. Recording is not interrupted when you move between threads, files and settings.
+Recordings shorter than 500 ms are discarded with a "too short" message. While recording, a bar with the sound waveform is shown in the composer. Recording is not interrupted when you move between threads, files and settings.
 
 > [!NOTE]
-> Live text preview and switching to BB's native recorder are deferred. Recording uses the plugin recorder and its hotkeys.
+> **Live transcript** uses a rolling 12-second window on the selected Whisper or GigaAM machine, routed through the BB server. Each preview uses a temporary WAV file that the host removes after recognition. Previews never enter history or AI editing. With a draft already present, the preview appears above the editor. Only the final transcript changes the draft. You can disable this under General or with `bb kenzo-voice config livePreview false`.
 
 ## Where the Text Goes
 

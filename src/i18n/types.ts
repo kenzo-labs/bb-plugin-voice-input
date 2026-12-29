@@ -67,6 +67,8 @@ export type Dictionary = {
     spaceHoldDelayMs: (ms: number) => string;
     spaceEnterSend: string;
     spaceEnterSendHint: string;
+    livePreview: string;
+    livePreviewHint: string;
     autoSend: string;
     autoSendHint: string;
     showDictationConfirmation: string;

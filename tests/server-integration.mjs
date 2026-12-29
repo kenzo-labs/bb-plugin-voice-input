@@ -28,7 +28,7 @@ async function withServer(run, settings = {}) {
   try {
     await bb.storage.kv.set("settings", settings);
     await plugin(bb);
-    const service = harness.inspection.registrations.aiServiceRegistrations.find((item) => item.id === "local-voice");
+    const service = harness.inspection.registrations.aiServiceRegistrations.find((item) => item.id === "kenzo-voice");
     assert.ok(service?.transcribe);
     await run({ bb, harness, service, calls, failImprove: () => { failImprove = true; }, transcribeWith: (handler) => { transcribe = handler; } });
   } finally { await harness.lifecycle.dispose(); }
@@ -247,4 +247,23 @@ test("thread context is neither resolved nor forwarded when it is off or the AI 
       await harness.lifecycle.dispose();
     }
   }
+});
+
+test("preview never forwards audio to a cloud engine or when disabled", async () => {
+  for (const settings of [{ engine: "openai" }, { engine: "whisper", livePreview: false }]) {
+    await withServer(async ({ harness, calls }) => {
+      const result = await harness.behavior.callRpc("previewSpeech", { pcm: "AAA=" });
+      assert.deepEqual(result, { text: null });
+      assert.ok(!calls.some(({ method }) => method === "previewSpeech"));
+    }, settings);
+  }
+});
+
+test("the microphone can read preview preferences without probing the machine", async () => {
+  await withServer(async ({ harness, calls }) => {
+    const { settings } = await harness.behavior.callRpc("recorderSettings", null);
+    assert.equal(settings.livePreview, true);
+    assert.equal(settings.engine, "whisper");
+    assert.equal(calls.some(({ method }) => method === "status"), false);
+  });
 });

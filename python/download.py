@@ -81,6 +81,8 @@ class ProgressTqdm:
     def set_description(self, *_args, **_kwargs) -> None:
         return None
 
+    set_description_str = set_description
+
     def set_postfix(self, *_args, **_kwargs) -> None:
         return None
 

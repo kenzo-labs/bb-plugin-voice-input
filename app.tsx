@@ -1,4 +1,5 @@
 import "./app.css";
+import { LiveTranscript } from "./src/frontend/live-transcript";
 // Страница плагина: настройки разложены по вкладкам, чтобы каждая помещалась
 // на экран целиком. Здесь же видно состояние движков на машине распознавания
 // и ход загрузки модели — молчаливое ожидание в минуту это худшее, что может
@@ -116,7 +117,7 @@ function formatBytes(bytes: number): string {
 
 function Row({ label, hint, children }: { label: string; hint?: string; children: React.ReactNode }) {
   return (
-    <div className="flex flex-col gap-1">
+    <div className="vi-row flex flex-col gap-1">
       <div className="flex items-center justify-between gap-4">
         <span className="text-sm">{label}</span>
         <div className="shrink-0">{children}</div>
@@ -138,7 +139,7 @@ function Toggle({
   onChange: (next: boolean) => void;
 }) {
   return (
-    <label className="flex cursor-pointer items-start gap-2">
+    <label className="vi-toggle">
       <Checkbox checked={checked} onCheckedChange={(next) => onChange(next === true)} />
       <span className="flex flex-col gap-0.5">
         <span className="text-sm leading-tight">{label}</span>
@@ -225,7 +226,7 @@ function KeyField({
         : t.cloud.keyMissing;
   const ready = configured || linked || Boolean(borrowedFrom);
   return (
-    <div className="flex items-start justify-between gap-4">
+    <div className="vi-key flex items-start justify-between gap-4">
       <span className="pt-1.5 text-sm">{label}</span>
       <div className="flex w-80 shrink-0 flex-col gap-1.5">
         {catalog !== null && (
@@ -303,7 +304,7 @@ function ProviderCard({
   onChange: (patch: SettingsValues) => void;
 }) {
   return (
-    <div className={`flex flex-col gap-2 rounded-lg border p-3 ${selected ? "border-primary" : ""}`}>
+    <div className={`vi-provider flex flex-col gap-2 rounded-lg border p-3 ${selected ? "border-primary" : ""}`}>
       <div className="flex items-center justify-between gap-3">
         <span className="flex items-center gap-2 text-sm font-medium">
           {provider.title}
@@ -425,7 +426,7 @@ function HotkeySettings({
   ];
 
   return (
-    <div className="flex flex-col gap-2 rounded-lg border p-3">
+    <div className="vi-shortcut flex flex-col gap-2">
       <div className="flex items-center justify-between gap-3">
         <span className="text-sm">{title}</span>
         <Select
@@ -598,8 +599,14 @@ function VoiceInputSettings() {
     state.progress && state.progress.state === "downloading" ? state.progress : null;
 
   return (
-    <div className="flex flex-col gap-4" lang={language} translate="no" data-bb-ru-skip="">
-      <div className="flex items-center justify-end gap-2">
+    <div className="vi-settings flex flex-col gap-4" lang={language} translate="no" data-bb-ru-skip="">
+      <div className="vi-header">
+        <span className="vi-brand">
+          <svg width="26" height="22" viewBox="0 0 26 22" fill="none" stroke="currentColor" strokeWidth="2.6" strokeLinecap="round" aria-hidden>
+            <path d="M3 9v4M8 5v12M13 2v18M18 7v8M23 9v4" />
+          </svg>
+          {t.engines[state.activeEngine as EngineId]?.title ?? state.activeEngine}
+        </span>
         <span className="text-xs text-muted-foreground">{t.language.label}</span>
         <Select
           value={String(values.uiLanguage ?? "auto")}
@@ -611,15 +618,13 @@ function VoiceInputSettings() {
         />
       </div>
 
-      <div className="flex flex-wrap gap-1 rounded-lg bg-muted/50 p-1">
+      <div className="vi-tabs">
         {TABS.map((item) => (
           <button
             key={item.id}
             type="button"
             onClick={() => setTab(item.id)}
-            className={`flex flex-1 items-center justify-center gap-1.5 rounded-md px-3 py-1.5 text-sm transition-colors ${
-              tab === item.id ? "bg-background shadow-sm" : "text-muted-foreground hover:text-foreground"
-            }`}
+            aria-pressed={tab === item.id}
           >
             <Icon name={item.icon} className="size-4" aria-hidden />
             {t.tabs[item.id]}
@@ -635,7 +640,7 @@ function VoiceInputSettings() {
 
       {tab === "general" && (
         <div className="flex flex-col gap-4">
-          <div className="flex flex-col gap-2">
+          <div className="vi-engines">
             {ENGINE_ORDER.map((id) => {
               const engine = { id, ...t.engines[id] };
               const status = state.engines.find((item) => item.engine === engine.id);
@@ -649,31 +654,27 @@ function VoiceInputSettings() {
                   disabled={unavailable}
                   title={status?.unsupportedReason ?? undefined}
                   onClick={() => void save({ engine: engine.id })}
-                  className={`flex flex-col gap-1 rounded-lg border p-3 text-left transition-colors ${
-                    unavailable
-                      ? "cursor-not-allowed opacity-50"
-                      : selected
-                        ? "border-primary bg-primary/5"
-                        : "hover:bg-muted/50"
-                  }`}
+                  aria-pressed={selected}
+                  className="vi-engine"
                 >
-                  <span className="flex items-center gap-2 text-sm font-medium">
-                    {engine.title}
-                    <span
-                      className={`text-xs font-normal ${
-                        status?.ready ? "text-emerald-600" : "text-muted-foreground"
-                      }`}
-                    >
-                      {engineStatusLabel(status?.detail, t)}
-                    </span>
+                  <span>{engine.title}</span>
+                  <span className="vi-readiness" data-ready={status?.ready}>
+                    {engineStatusLabel(status?.detail, t)}
                   </span>
-                  <span className="text-xs text-muted-foreground">
-                    {status?.unsupportedReason ?? engine.hint}
-                  </span>
+                  {(selected || unavailable) && <small>{status?.unsupportedReason ?? engine.hint}</small>}
                 </button>
               );
             })}
           </div>
+
+          {(state.activeEngine === "whisper" || state.activeEngine === "gigaam") && (
+            <Toggle
+              label={t.dictation.livePreview}
+              hint={t.dictation.livePreviewHint}
+              checked={values.livePreview !== false}
+              onChange={(livePreview) => void save({ livePreview })}
+            />
+          )}
 
           {activeEngine && !activeEngine.ready && (
             <Button
@@ -748,7 +749,7 @@ function VoiceInputSettings() {
             />
           </Row>
 
-          <p className="text-xs text-muted-foreground">
+          <p className="vi-details text-xs text-muted-foreground">
             {t.general.machineLine(
               state.machine ?? "—",
               state.pythonPath ?? t.general.notFound,
@@ -1145,7 +1146,7 @@ function VoiceInputSettings() {
                 <Button
                   size="sm"
                   variant="outline"
-                  disabled={busy !== null}
+                  disabled={item.active || busy !== null}
                   onClick={() => {
                     setBusy(item.path);
                     void rpc
@@ -1199,6 +1200,7 @@ export default definePluginApp((app) => {
     banners: [
       { id: "improvement-result", chrome: "bare", component: ImprovementBanner },
       { id: "voice-error-recovery", chrome: "bare", component: VoiceErrorBanner },
+      { id: "live-transcript", chrome: "bare", component: LiveTranscript },
     ],
   });
   app.composer.experimental_registerCommand({

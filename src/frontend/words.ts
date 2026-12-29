@@ -36,7 +36,7 @@ export function words() {
 export async function loadFrontendLanguage(signal?: AbortSignal): Promise<void> {
   const started = revision;
   try {
-    const res = await fetch("/api/v1/plugins/voice-input/rpc/uiLanguage", {
+    const res = await fetch("/api/v1/plugins/kenzo-voice/rpc/uiLanguage", {
       method: "POST",
       headers: { "Content-Type": "application/json" },
       body: "null",

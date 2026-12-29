@@ -1,5 +1,5 @@
 {
-  "name": "bb-plugin-voice-input",
+  "name": "bb-plugin-kenzo-voice",
   "version": "0.3.3",
   "type": "module",
   "engines": {
@@ -7,8 +7,8 @@
     "bbPluginSdk": ">=0.6.104"
   },
   "bb": {
-    "name": "Voice Input",
-    "description": "Dictate in BB with local Whisper or GigaAM, or cloud Groq, OpenAI or Google. Retry or download failed recordings and queue Send during recognition.",
+    "name": "Kenzo Voice",
+    "description": "Live dictation with Whisper and GigaAM. Cloud recording with Groq, OpenAI and Google.",
     "branding": {
       "icon": "Mic"
     },
@@ -45,12 +45,12 @@
     "tsx": "^4.23.15",
     "typescript": "^5.7.0"
   },
-  "description": "Dictate in BB with local Whisper or GigaAM, or cloud Groq, OpenAI or Google. Retry or download failed recordings and queue Send during recognition.",
+  "description": "Live dictation with Whisper and GigaAM. Cloud recording with Groq, OpenAI and Google.",
   "repository": {
     "type": "git",
-    "url": "https://github.com/VKirill/bb-plugin-voice-input.git"
+    "url": "https://github.com/kenzo-labs/bb-plugin-voice-input.git"
   },
-  "homepage": "https://github.com/VKirill/bb-plugin-voice-input",
+  "homepage": "https://github.com/kenzo-labs/bb-plugin-voice-input",
   "keywords": [
     "bb-plugin",
     "voice",

@@ -210,6 +210,10 @@ export const managementContract = defineRpcContract({
       .strict(),
   },
   /** Прямая транскрипция аудио base64 (используется фоновой/плавающей записью интерфейса). */
+  previewSpeech: {
+    input: z.object({ pcm: z.string().min(2).max(512000).regex(/^[A-Za-z0-9+/]+={0,2}$/) }).strict(),
+    output: z.object({ text: z.string().nullable() }).strict(),
+  },
   transcribeDirect: {
     input: z
       .object({
@@ -263,4 +267,4 @@ export const hostSignals = {
   },
 };
 
-export const AI_SERVICE_ID = "local-voice";
+export const AI_SERVICE_ID = "kenzo-voice";

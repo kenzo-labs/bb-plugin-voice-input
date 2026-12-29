@@ -341,6 +341,23 @@ async function executeAudioTranscription(
   }
 }
 
+function monoWav(samples: Buffer) {
+  const header = Buffer.alloc(44);
+  header.write("RIFF");
+  header.writeUInt32LE(36 + samples.length, 4);
+  header.write("WAVEfmt ", 8);
+  header.writeUInt32LE(16, 16);
+  header.writeUInt16LE(1, 20);
+  header.writeUInt16LE(1, 22);
+  header.writeUInt32LE(16000, 24);
+  header.writeUInt32LE(32000, 28);
+  header.writeUInt16LE(2, 32);
+  header.writeUInt16LE(16, 34);
+  header.write("data", 36);
+  header.writeUInt32LE(samples.length, 40);
+  return Buffer.concat([header, samples]);
+}
+
 export default experimental_defineHostEntry({
   contract: hostContract,
   experimental_signals: hostSignals,
@@ -455,6 +472,29 @@ export default experimental_defineHostEntry({
       return { entries };
     },
 
+    // Uncommitted audio never enters the recording, history, cloud or AI pipelines.
+    previewSpeech: async ({ pcm }, context) => {
+      const paths = hostPaths(context.experimental_paths.dataDir);
+      const config = await readConfig(paths);
+      if (config.engine !== "whisper" && config.engine !== "gigaam") return { text: null };
+      const audio = Buffer.from(pcm, "base64");
+      if (!audio.length || audio.length % 2) return { text: null };
+      const dir = context.experimental_paths.tempDir;
+      await mkdir(dir, { recursive: true });
+      const audioPath = join(dir, `preview-${randomUUID()}.wav`);
+      try {
+        await writeFile(audioPath, monoWav(audio), { mode: 0o600 });
+        await ensureDaemon(paths, config.engine, DAEMON_IDLE_SECONDS, config.uiLanguage);
+        const result = await callDaemon(paths, config.engine, {
+          op: "transcribe", engine: config.engine, model: config.whisperModel,
+          language: config.language, audioPath, prompt: recognitionHint(config),
+        }, 10_000);
+        return { text: result.ok ? result.text ?? "" : null };
+      } finally {
+        await rm(audioPath, { force: true });
+      }
+    },
+
     transcribeDirect: async (input, context) => {
       const paths = hostPaths(context.experimental_paths.dataDir);
       const res = await executeAudioTranscription(paths, input, context.experimental_paths.tempDir);
@@ -510,7 +550,7 @@ export default experimental_defineHostEntry({
         models: models.map((item) => ({
           ...item,
           active:
-            (item.engine === "whisper" && item.model === config.whisperModel) ||
+            (item.engine === "whisper" && config.engine === "whisper" && item.model === config.whisperModel) ||
             (item.engine === "gigaam" && config.engine === "gigaam"),
         })),
       };

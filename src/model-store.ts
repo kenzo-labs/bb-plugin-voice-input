@@ -1,9 +1,9 @@
 // Где лежат скачанные модели и сколько занимают. Пользователь должен видеть
 // цену вопроса и уметь освободить место, не разбираясь в кешах библиотек.
 import { existsSync } from "node:fs";
-import { readdir, rm, stat } from "node:fs/promises";
+import { readdir, realpath, rm, stat } from "node:fs/promises";
 import { homedir } from "node:os";
-import { join } from "node:path";
+import { dirname, join, sep } from "node:path";
 import type { EngineId } from "./contract.js";
 
 /** Каталог кеша модели. Для нативного движка моделями владеет система. */
@@ -39,6 +39,28 @@ export async function directorySize(path: string): Promise<number> {
   return total;
 }
 
+// Newer HF caches store weights outside the model directory. They count
+// towards the model's size, but deleting this model does not free them.
+export async function modelFootprint(path: string): Promise<number> {
+  let total = await directorySize(path);
+  const links = join(path, "blobs");
+  const shared = join(dirname(path), "blobs");
+  if (!existsSync(links) || !existsSync(shared)) return total;
+  const root = (await realpath(shared)) + sep;
+  const counted = new Set<string>();
+  for (const entry of await readdir(links, { withFileTypes: true })) {
+    if (!entry.isSymbolicLink()) continue;
+    const target = await realpath(join(links, entry.name)).catch(() => null);
+    if (!target?.startsWith(root) || counted.has(target)) continue;
+    const file = await stat(target).catch(() => null);
+    if (file?.isFile()) {
+      total += file.size;
+      counted.add(target);
+    }
+  }
+  return total;
+}
+
 /** Что реально лежит в кешах моделей на этой машине. */
 export async function listModels(): Promise<
   { engine: EngineId; model: string; path: string; bytes: number }[]
@@ -57,7 +79,7 @@ export async function listModels(): Promise<
         continue;
       }
       const path = join(hub, entry.name);
-      result.push({ engine: "whisper", model, path, bytes: await directorySize(path) });
+      result.push({ engine: "whisper", model, path, bytes: await modelFootprint(path) });
     }
   }
 
@@ -76,7 +98,7 @@ export async function listModels(): Promise<
 
 export async function modelSize(engine: EngineId, model: string): Promise<number> {
   const directory = modelDirectory(engine, model);
-  return directory ? await directorySize(directory) : 0;
+  return directory ? await modelFootprint(directory) : 0;
 }
 
 export async function deleteModel(engine: EngineId, model: string): Promise<number> {

@@ -29,10 +29,10 @@ The **recognition machine** is a machine connected to BB (BB host) where recogni
 
    ```sh
    bb plugin install .
-   bb settings ai-services set voice local-voice
+   bb settings ai-services set voice kenzo-voice
    ```
 
-3. Pick an engine on the **Voice Input** plugin page in BB or from the terminal.
+3. Pick an engine on the **Kenzo Voice** plugin page in BB or from the terminal.
 
 ### Option A: cloud engine
 
@@ -45,8 +45,8 @@ If the key comes from Env Catalog, the BB server calls the provider itself. Clou
 Install the engine on the recognition machine and download the model in advance, so the first dictation does not wait for the download:
 
 ```sh
-bb voice-input setup whisper
-bb voice-input download whisper
+bb kenzo-voice setup whisper
+bb kenzo-voice download whisper
 ```
 
 `setup` installs the engine's Python packages into a separate virtual environment. A ready engine does not mean the model is already downloaded: without `download`, the model is fetched on the first recognition.
@@ -58,27 +58,27 @@ For another machine, add `--machine <name>`.
 1. Check the state of the machine and the engine:
 
    ```sh
-   bb voice-input status
+   bb kenzo-voice status
    ```
 
    The output should list the Python and `ffmpeg` paths (for local engines) and the selected engine with its readiness status.
 
-2. Open the **Voice Input** plugin page in BB: it shows the machine, the engines and the settings.
+2. Open the **Kenzo Voice** plugin page in BB: it shows the machine, the engines and the settings.
 3. Dictate a short phrase in a BB chat (the microphone button, or right Option on macOS / right Ctrl on Windows). The text should appear in the draft of the chat where recording started.
 4. Look at the recent transcripts:
 
    ```sh
-   bb voice-input history 5
+   bb kenzo-voice history 5
    ```
 
 ## Rollback
 
-1. Restore the previous voice service: `bb settings ai-services set voice <previous-service-id>`.
+1. Disable Kenzo Voice with `bb plugin disable kenzo-voice`, enable your previous plugin and restore the previous voice service with `bb settings ai-services set voice <previous-service-id>`.
 2. Install the previous plugin version with the usual `bb plugin install <path>`. The repository has no separate uninstall or version-pinning script.
 3. Do not delete the plugin data folder on the recognition machine until you have moved the recordings, history and keys: it is not part of the built package.
 
 ## See Also
 
 - [Configuration](configuration.md) — engines, keys, vocabulary and data locations
-- [CLI Commands](cli.md) — all `bb voice-input` commands
+- [CLI Commands](cli.md) — all `bb kenzo-voice` commands
 - [Troubleshooting](troubleshooting.md) — what to do when recognition does not work

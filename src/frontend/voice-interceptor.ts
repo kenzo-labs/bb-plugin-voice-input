@@ -272,7 +272,7 @@ function formatDuration(ms: number): string {
   return `${minutes.toString().padStart(2, "0")}:${seconds.toString().padStart(2, "0")}`;
 }
 
-const BAR_WIDTH = 3;
+const BAR_WIDTH = 2;
 const BAR_GAP = 2;
 const BAR_PITCH = BAR_WIDTH + BAR_GAP;
 
@@ -652,7 +652,7 @@ export function mountVoiceInputInterceptor({ signal }: { signal?: AbortSignal } 
   };
 
   const loadHotkeyFromServer = () => {
-    void fetch("/api/v1/plugins/voice-input/rpc/state", {
+    void fetch("/api/v1/plugins/kenzo-voice/rpc/recorderSettings", {
       method: "POST",
       headers: { "Content-Type": "application/json" },
       body: "null",
@@ -710,6 +710,7 @@ export function mountVoiceInputInterceptor({ signal }: { signal?: AbortSignal } 
   const createBarElement = () => {
     const bar = document.createElement("div");
     bar.id = "bb-voice-active-bar";
+    bars.length = 0;
     bar.setAttribute("data-bb-ru-skip", "");
 
     // Кнопка отмены [ X ]
@@ -719,7 +720,6 @@ export function mountVoiceInputInterceptor({ signal }: { signal?: AbortSignal } 
     cancelBtn.title = words().voice.cancelRecording;
     cancelBtn.setAttribute("aria-label", words().voice.cancelRecording);
     cancelBtn.innerHTML = `<svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round"><path d="M18 6L6 18M6 6l12 12"/></svg>`;
-    cancelBtn.style.cssText = `display:flex;width:34px;height:34px;min-width:34px;min-height:34px;align-items:center;justify-content:center;border-radius:9999px;border:none;background:transparent;cursor:pointer;color:var(--muted-foreground,#71717a);flex-shrink:0;touch-action:manipulation;-webkit-tap-highlight-color:transparent;user-select:none;`;
 
     let isCanceling = false;
     const handleCancel = (e: Event) => {
@@ -742,10 +742,8 @@ export function mountVoiceInputInterceptor({ signal }: { signal?: AbortSignal } 
     // Центр: волна + таймер + бейдж
     const center = document.createElement("div");
     center.id = "bb-voice-center-wrap";
-    center.style.cssText = `position:relative;display:flex;min-width:0;flex:1;align-items:center;height:28px;gap:8px;`;
 
     canvasElement = document.createElement("canvas");
-    canvasElement.style.cssText = `flex:1;height:100%;display:block;min-width:40px;-webkit-mask-image:linear-gradient(to right, transparent 0%, black 48px);mask-image:linear-gradient(to right, transparent 0%, black 48px);`;
     center.appendChild(canvasElement);
 
     if (typeof ResizeObserver !== "undefined") {
@@ -762,7 +760,7 @@ export function mountVoiceInputInterceptor({ signal }: { signal?: AbortSignal } 
     center.appendChild(spinnerElement);
 
     timerElement = document.createElement("span");
-    timerElement.style.cssText = `flex-shrink:0;font-family:monospace;font-size:12px;font-weight:600;color:var(--foreground,#27272a);overflow:hidden;text-overflow:ellipsis;white-space:nowrap;`;
+    timerElement.id = "bb-voice-clock";
     center.appendChild(timerElement);
 
     const badge = document.createElement("button");
@@ -795,7 +793,6 @@ export function mountVoiceInputInterceptor({ signal }: { signal?: AbortSignal } 
     confirmBtn.title = words().voice.finishRecording;
     confirmBtn.setAttribute("aria-label", words().voice.finishRecording);
     confirmBtn.innerHTML = CHECK_SVG;
-    confirmBtn.style.cssText = `display:flex;width:34px;height:34px;min-width:34px;min-height:34px;align-items:center;justify-content:center;border-radius:9999px;border:none;background:#ef4444;color:#ffffff;cursor:pointer;flex-shrink:0;box-shadow:0 1px 3px rgba(0,0,0,0.3);touch-action:manipulation;-webkit-tap-highlight-color:transparent;user-select:none;`;
 
     let lastStopClickAt = 0;
     let lastSendClickAt = 0;
@@ -916,6 +913,7 @@ export function mountVoiceInputInterceptor({ signal }: { signal?: AbortSignal } 
     const targetTitle =
       snapshot.target?.threadTitle || (snapshot.target?.kind === "new-thread" ? words().voice.newChat : words().voice.chat);
     const isTranscribing = snapshot.state === "transcribing";
+    barElement.dataset.phase = snapshot.state;
 
     const cancelBtn = barElement.querySelector<HTMLButtonElement>("#bb-voice-cancel-btn");
     if (cancelBtn) {
@@ -943,14 +941,6 @@ export function mountVoiceInputInterceptor({ signal }: { signal?: AbortSignal } 
       timerElement.style.fontSize = isTranscribing ? "13px" : "12px";
       timerElement.style.fontWeight = isTranscribing ? "500" : "600";
     }
-    if (barElement && barElement.parentElement !== document.body) {
-      barElement.style.boxShadow = !isTranscribing
-        ? "inset 0 0 0 1px rgba(239,68,68,0.45)"
-        : isSendQueued
-          ? "inset 0 0 0 1px rgba(16,185,129,0.45)"
-          : "inset 0 0 0 1px var(--border,rgba(113,113,122,0.35))";
-    }
-
     // Обновляем состояние кнопки подтверждения / отправки после распознавания
     if (confirmBtnElement) {
       confirmBtnElement.style.display = isTranscribing && !canQueueSend ? "none" : "flex";
@@ -960,10 +950,6 @@ export function mountVoiceInputInterceptor({ signal }: { signal?: AbortSignal } 
           confirmBtnElement.removeAttribute("data-voice-send-btn");
         } else if (isSendQueued) {
           confirmBtnElement.disabled = true;
-          confirmBtnElement.style.background = "#10b981";
-          confirmBtnElement.style.color = "#ffffff";
-          confirmBtnElement.style.opacity = "0.9";
-          confirmBtnElement.style.cursor = "default";
           confirmBtnElement.innerHTML = CHECK_SVG;
           confirmBtnElement.setAttribute("aria-pressed", "true");
           confirmBtnElement.setAttribute("data-voice-send-btn", "queued");
@@ -971,10 +957,6 @@ export function mountVoiceInputInterceptor({ signal }: { signal?: AbortSignal } 
           confirmBtnElement.setAttribute("aria-label", transcribingLabel);
         } else {
           confirmBtnElement.disabled = false;
-          confirmBtnElement.style.background = "var(--primary,#18181b)";
-          confirmBtnElement.style.color = "var(--primary-foreground,#ffffff)";
-          confirmBtnElement.style.opacity = "1";
-          confirmBtnElement.style.cursor = "pointer";
           confirmBtnElement.innerHTML = SEND_SVG;
           confirmBtnElement.setAttribute("aria-pressed", "false");
           confirmBtnElement.setAttribute("data-voice-send-btn", "ready");
@@ -983,10 +965,6 @@ export function mountVoiceInputInterceptor({ signal }: { signal?: AbortSignal } 
         }
       } else {
         confirmBtnElement.disabled = false;
-        confirmBtnElement.style.background = "#ef4444";
-        confirmBtnElement.style.color = "#ffffff";
-        confirmBtnElement.style.opacity = "1";
-        confirmBtnElement.style.cursor = "pointer";
         confirmBtnElement.innerHTML = CHECK_SVG;
         confirmBtnElement.removeAttribute("aria-pressed");
         confirmBtnElement.removeAttribute("data-voice-send-btn");
@@ -1016,7 +994,6 @@ export function mountVoiceInputInterceptor({ signal }: { signal?: AbortSignal } 
         if (styledActionRow && styledActionRow !== targetContainer) {
           clearStyledActionRow();
         }
-        barElement.style.cssText = `position:absolute;top:0;left:0;right:0;bottom:0;z-index:1000;background:var(--card,#ffffff);color:var(--card-foreground,#09090b);border-radius:inherit;display:flex;align-items:center;justify-content:space-between;padding:0 12px;gap:10px;box-shadow:inset 0 0 0 1px rgba(239,68,68,0.45);`;
         targetContainer.appendChild(barElement);
         updateCanvasDimensions();
         recordFixDiagnostic("bar-mounted", {
@@ -1046,13 +1023,11 @@ export function mountVoiceInputInterceptor({ signal }: { signal?: AbortSignal } 
 
           if (freshTarget && barElement) {
             if (barElement.parentElement !== freshTarget) {
-              barElement.style.cssText = `position:absolute;top:0;left:0;right:0;bottom:0;z-index:1000;background:var(--card,#ffffff);color:var(--card-foreground,#09090b);border-radius:inherit;display:flex;align-items:center;justify-content:space-between;padding:0 12px;gap:10px;box-shadow:inset 0 0 0 1px rgba(239,68,68,0.45);`;
               freshTarget.appendChild(barElement);
               updateCanvasDimensions();
             }
           } else if (barElement && barElement.parentElement !== document.body) {
             clearStyledActionRow();
-            barElement.style.cssText = `position:fixed;bottom:24px;right:24px;z-index:99999;background:var(--card,#ffffff);color:var(--card-foreground,#09090b);border-radius:9999px;display:flex;align-items:center;justify-content:space-between;padding:4px 14px;gap:10px;box-shadow:0 10px 25px -5px rgba(0,0,0,0.3);border:1px solid rgba(239,68,68,0.4);min-width:260px;`;
             document.body.appendChild(barElement);
             updateCanvasDimensions();
           }
@@ -1065,6 +1040,7 @@ export function mountVoiceInputInterceptor({ signal }: { signal?: AbortSignal } 
   const startCanvasWaveform = () => {
     if (animationFrameId !== null) return;
 
+    const reduceMotion = window.matchMedia?.("(prefers-reduced-motion: reduce)")?.matches;
     const tick = () => {
       const snapshot = globalVoiceSession.getSnapshot();
       if (snapshot.state === "idle") {
@@ -1095,15 +1071,15 @@ export function mountVoiceInputInterceptor({ signal }: { signal?: AbortSignal } 
 
           cachedCtx.lineCap = "round";
           cachedCtx.lineWidth = BAR_WIDTH;
-          cachedCtx.strokeStyle = "#ef4444";
+          cachedCtx.strokeStyle = "#fff6ee";
           cachedCtx.beginPath();
 
-          const visibleCount = Math.min(bars.length, barCount);
+          const visibleCount = barCount;
           for (let i = 0; i < visibleCount; i++) {
-            const barAmp = bars[bars.length - 1 - i] ?? 0;
+            const barAmp = reduceMotion ? 0.3 + 0.2 * Math.sin(i * 2) : bars[bars.length - 1 - i] ?? 0;
             const cx = cssWidth - BAR_WIDTH / 2 - i * BAR_PITCH;
             if (cx + BAR_WIDTH < 0) break;
-            const half = barAmp * maxHalf;
+            const half = Math.max(0.11, Math.min(1, barAmp * 1.3)) * maxHalf;
             cachedCtx.moveTo(cx, midY - half);
             cachedCtx.lineTo(cx, midY + half);
           }

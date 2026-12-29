@@ -1,4 +1,5 @@
 export type DictationSettings = {
+  livePreview: boolean;
   aiPassEnabled: boolean;
   aiPassTrigger: "automatic" | "manual";
   aiPassMode: "terms" | "intent";
@@ -7,6 +8,7 @@ export type DictationSettings = {
 };
 
 const DEFAULTS: DictationSettings = {
+  livePreview: false,
   aiPassEnabled: false, aiPassTrigger: "automatic", aiPassMode: "terms",
   showDictationConfirmation: true,
   showDictationErrors: true,
@@ -48,6 +50,7 @@ export function publishDictationSettings(settings: Record<string, unknown>) {
   const nextThreadContext = settings.aiPassThreadContext === true;
   const nextContextDraft = settings.aiPassContextDraft !== false;
   const next = {
+    livePreview: settings.livePreview !== false && (settings.engine === "whisper" || settings.engine === "gigaam"),
     aiPassEnabled: settings.aiPassEnabled === true,
     aiPassTrigger: settings.aiPassTrigger === "manual" ? "manual" : "automatic",
     aiPassMode: settings.aiPassMode === "intent" ? "intent" : "terms",
@@ -82,7 +85,7 @@ export async function loadDictationSettings(signal?: AbortSignal) {
   const started = revision;
   const request = ++loadRequest;
   try {
-    const response = await fetch("/api/v1/plugins/voice-input/rpc/state", {
+    const response = await fetch("/api/v1/plugins/kenzo-voice/rpc/recorderSettings", {
       method: "POST", headers: { "content-type": "application/json" }, body: "null", signal,
     });
     if (!response.ok) return;

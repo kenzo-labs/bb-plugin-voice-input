@@ -2,7 +2,7 @@
 // сервера, а не в облаке.
 //
 // BB выбирает голосовой сервис в Settings → AI services (задача voice).
-// Плагин регистрирует сервис «local-voice» с transcribe() и реализует
+// Плагин регистрирует сервис «kenzo-voice» с transcribe() и реализует
 // распознавание в host.ts; здесь живут настройки, CLI и доставка на машины.
 import { type BbPluginApi } from "@get-bb/plugin-sdk";
 import { readFile } from "node:fs/promises";
@@ -71,6 +71,11 @@ const KEY_SLOTS = [
 
 /** Контракт страницы плагина: она читает состояние и запускает установку. */
 export const rpcContract = defineRpcContract({
+  // The recorder must not wait for Python package checks on cold start.
+  recorderSettings: {
+    input: z.null(),
+    output: z.object({ settings: z.record(z.string(), z.union([z.string(), z.number(), z.boolean()])) }),
+  },
   state: {
     input: z.object({ uiLanguage: z.enum(UI_LANGUAGES).optional() }).nullable(),
     output: z.object({
@@ -164,6 +169,7 @@ export const rpcContract = defineRpcContract({
     input: z.record(z.string(), z.union([z.string(), z.number(), z.boolean()])),
     output: z.object({ saved: z.boolean() }),
   },
+  previewSpeech: managementContract.previewSpeech,
   transcribeAudio: {
     input: z.object({
       audioBase64: z.string().min(1),
@@ -432,6 +438,7 @@ export default async function plugin(bb: BbPluginApi) {
 
 
   bb.rpc.register(rpcContract, {
+    recorderSettings: async () => ({ settings: { ...(await readSettings()) } }),
     uiLanguage: async () => ({ uiLanguage: (await readSettings()).uiLanguage }),
     state: async (input) => {
       let hostId: string;
@@ -584,6 +591,12 @@ export default async function plugin(bb: BbPluginApi) {
       bb.realtime.publish("state-changed", { engine });
       return result;
     },
+    previewSpeech: async (input) => {
+      const settings = await readSettings();
+      if (!settings.livePreview || isCloudEngine(settings.engine)) return { text: null };
+      const hostId = await resolveHostId(bb, host, settings.machine || undefined);
+      return host.call("previewSpeech", input, { hostId, timeoutMs: 12_000 });
+    },
     transcribeAudio: async (input) => {
       try {
         return await transcribeFromAudio(input);
@@ -721,7 +734,7 @@ export default async function plugin(bb: BbPluginApi) {
       ),
     {
       id: AI_SERVICE_ID,
-      displayName: "Voice input on the BB machine",
+      displayName: "Kenzo Voice",
       transcribe: async (audio, { hint }) => {
         const bytes = Buffer.from(await audio.arrayBuffer());
         const result = await transcribeFromAudio({
@@ -739,35 +752,35 @@ export default async function plugin(bb: BbPluginApi) {
   );
 
   bb.cli.register({
-    name: "voice-input",
+    name: "kenzo-voice",
     summary: "Voice input: engine setup, status and transcript history",
     commands: [
-      { name: "status", summary: "Engine status on the machine", usage: "bb voice-input status [--machine <name>]" },
+      { name: "status", summary: "Engine status on the machine", usage: "bb kenzo-voice status [--machine <name>]" },
       {
         name: "setup",
         summary: "Install a recognition engine on the machine",
-        usage: "bb voice-input setup [whisper|gigaam] [--reinstall] [--machine <name>]",
+        usage: "bb kenzo-voice setup [whisper|gigaam] [--reinstall] [--machine <name>]",
       },
-      { name: "history", summary: "Recent transcripts", usage: "bb voice-input history [N] [--machine <name>]" },
+      { name: "history", summary: "Recent transcripts", usage: "bb kenzo-voice history [N] [--machine <name>]" },
       {
         name: "config",
         summary: "Show or change settings",
-        usage: "bb voice-input config [key value]",
+        usage: "bb kenzo-voice config [key value]",
       },
       {
         name: "download",
         summary: "Download the engine model in advance, with progress",
-        usage: "bb voice-input download [whisper|gigaam] [--machine <name>]",
+        usage: "bb kenzo-voice download [whisper|gigaam] [--machine <name>]",
       },
       {
         name: "transcribe",
         summary: "Transcribe a file that is already on the machine",
-        usage: "bb voice-input transcribe <path> [--machine <name>]",
+        usage: "bb kenzo-voice transcribe <path> [--machine <name>]",
       },
       {
         name: "apply-settings",
         summary: "Deliver current settings to connected machines",
-        usage: "bb voice-input apply-settings",
+        usage: "bb kenzo-voice apply-settings",
       },
     ],
     async run(argv) {

@@ -37,7 +37,7 @@ flowchart LR
 
 | Part | Runtime | Role |
 |------|---------|------|
-| `server.ts` | BB server | settings-page RPC, the `local-voice` AI service, the `bb voice-input` commands, settings storage, config delivery to machines, cloud recognition with a key from Env Catalog |
+| `server.ts` | BB server | settings-page RPC, the `kenzo-voice` AI service, the `bb kenzo-voice` commands, settings storage, config delivery to machines, cloud recognition with a key from Env Catalog |
 | `host.ts` | recognition machine | engine installation, keys, recognition, `improveText`, history, models on disk |
 | `app.tsx` | browser | settings page, the Improve button and `Mod+Shift+U`, starting the recording lifecycle |
 | `src/frontend/` | browser | hotkeys, the single recording session on the page, inserting text into the composer |
@@ -68,7 +68,7 @@ bb-plugin-voice-input/
 ## From Recording to Draft
 
 1. The browser starts recording on the microphone button or the hotkey and remembers the composer where it started.
-2. After stopping, the audio is encoded as base64 and sent to the server: through the BB voice service `local-voice` or the fallback `transcribeAudio` RPC request.
+2. After stopping, the audio is encoded as base64 and sent to the server: through the BB voice service `kenzo-voice` or the fallback `transcribeAudio` RPC request.
 3. The server picks the path:
    - a cloud engine, a key from Env Catalog and no environment variable set — the server recognizes it itself via `src/pipeline.ts`;
    - otherwise — it calls `transcribeDirect` on the recognition machine.

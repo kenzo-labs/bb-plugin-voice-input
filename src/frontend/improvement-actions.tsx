@@ -27,7 +27,7 @@ export async function improveDictation(composer: PluginComposerApi) {
         }
       : {};
     try {
-      const response = await fetch("/api/v1/plugins/voice-input/rpc/improveText", {
+      const response = await fetch("/api/v1/plugins/kenzo-voice/rpc/improveText", {
         method: "POST", headers: { "content-type": "application/json" },
         body: JSON.stringify({ text, uiLanguage: frontendLanguage(), ...contextFields }), signal: controller.signal,
       });

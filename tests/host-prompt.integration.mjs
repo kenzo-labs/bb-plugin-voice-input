@@ -60,3 +60,12 @@ test("composer text and BB hint never reach the API; only the vocabulary does", 
     }
   });
 });
+
+test("stale preview requests stop at the host if the active engine has changed to cloud", async (t) => {
+  await withHost(async (h, config) => {
+    const fetch = t.mock.method(globalThis, "fetch", async () => assert.fail("unexpected network call"));
+    await h.experimental_call("applyConfig", { config: { ...config, saveRecordings: true } });
+    assert.deepEqual(await h.experimental_call("previewSpeech", { pcm: "AAA=" }), { text: null });
+    assert.equal(fetch.mock.callCount(), 0);
+  });
+});

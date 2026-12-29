@@ -4,12 +4,12 @@
 
 The plugin does not publish its own REST API. It implements BB interfaces: plugin page RPC, recognition machine RPC, an AI service and CLI commands. All RPC inputs and outputs are validated with Zod schemas; extra fields are rejected before the handler runs.
 
-## AI Service `local-voice`
+## AI Service `kenzo-voice`
 
 | Property | Value |
 |----------|-------|
 | Registration | `bb.experimental_aiServices.register` via `registerCompatibleAiService` |
-| Enabling | `bb settings ai-services set voice local-voice` |
+| Enabling | `bb settings ai-services set voice kenzo-voice` |
 | Input | a BB audio file and a `hint` |
 | Result | the recognized text; on failure an exception with the error text is thrown |
 
@@ -17,10 +17,12 @@ Internally the service takes the same path as `transcribeAudio`: cloud on the se
 
 ## Plugin Page RPC
 
-The `rpcContract` contract is declared in `server.ts`. BB defines the method paths; the browser calls them at `POST /api/v1/plugins/voice-input/rpc/<method>`.
+The `rpcContract` contract is declared in `server.ts`. BB defines the method paths; the browser calls them at `POST /api/v1/plugins/kenzo-voice/rpc/<method>`.
 
 | Method | Caller | Purpose |
 |--------|--------|---------|
+| `previewSpeech` | recorder | Returns provisional text for up to 12 seconds of 16 kHz mono PCM via a local engine. Disabled and cloud modes return null. |
+| `recorderSettings` | recorder | Reads preferences without starting host status checks. |
 | `state` | settings page | machine, engines, settings, "key is set" flags, models and download progress |
 | `envKeys` | settings page | names of matching environment variables on the machine, without values |
 | `catalogKeys` | settings page | whether Env Catalog is available and which names it has |
