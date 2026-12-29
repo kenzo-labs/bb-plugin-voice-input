@@ -334,3 +334,58 @@ test("TinyASR socket drains ordered binary frames before finish and rejects malf
     await rm(dataDir, { recursive: true, force: true });
   }
 });
+
+test("server preloads only one unused decoder, isolates recordings and frees it on device mode", {
+  skip: !process.env.TINYASR_CACHE,
+}, async () => {
+  const { tinyServer } = await import("../src/tiny-server.ts");
+  const workers = [];
+  const server = tinyServer(process.env.TINYASR_CACHE, (_dir, _files, language, terms, reply, stop) => {
+    const worker = {
+      language, terms, reply, stop, terminated: false,
+      terminate() { this.terminated = true; },
+      postMessage() { reply("done"); },
+    };
+    workers.push(worker);
+    return worker;
+  });
+  const tick = () => new Promise(resolve => setImmediate(resolve));
+  const options = { tinyPlace: "server", tinyLanguage: "ru", tinyTerms: true };
+  const id = crypto.randomUUID();
+  const start = () => server.request({ action: "start", id, language: "ru" });
+  try {
+    assert.equal((await server.request({ action: "status" })).ready, true);
+    server.configure(options);
+    server.configure(options);
+    await tick();
+    assert.equal(workers.length, 1);
+    workers[0].reply("");
+    assert.equal((await start()).ready, true);
+    assert.equal(workers.length, 1);
+    assert.equal((await server.request({ action: "finish", id })).text, "done");
+    assert.equal(workers[0].terminated, true);
+    assert.equal(workers.length, 1);
+    await new Promise(resolve => setTimeout(resolve, 450));
+    assert.equal(workers.length, 2);
+
+    // Reuse a still-loading worker and ignore the previous process exiting late.
+    const pending = start();
+    workers[0].stop();
+    server.configure({ ...options, tinyLanguage: "en", tinyTerms: false });
+    workers[1].reply("");
+    assert.equal((await pending).ready, true);
+    assert.equal(workers[1].terminated, false);
+    await server.request({ action: "cancel", id });
+    await new Promise(resolve => setTimeout(resolve, 450));
+    assert.equal(workers.length, 3);
+    assert.equal(workers[2].language, "en");
+    assert.equal(workers[2].terms, false);
+    server.configure({ ...options, tinyPlace: "device" });
+    assert.ok(workers.every(worker => worker.terminated));
+    server.configure(options);
+    await tick();
+    assert.equal(workers.length, 4);
+  } finally { server.dispose(); }
+  await tick();
+  assert.ok(workers.every(worker => worker.terminated));
+});

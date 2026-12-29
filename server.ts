@@ -222,6 +222,7 @@ export default async function plugin(bb: BbPluginApi) {
   async function writeSettings(patch: Partial<StoredSettings>): Promise<StoredSettings> {
     const next = { ...(await readSettings()), ...patch };
     await bb.storage.kv.set(SETTINGS_KEY, next);
+    tiny.configure(next);
     return next;
   }
 
@@ -440,9 +441,9 @@ export default async function plugin(bb: BbPluginApi) {
 
 
 
-  const tiny = tinyServer(join(bb.server.experimental_dataDir, "plugins", bb.pluginId, "tinyasr"),
-    async () => (await readSettings()).tinyTerms);
+  const tiny = tinyServer(join(bb.server.experimental_dataDir, "plugins", bb.pluginId, "tinyasr"));
   bb.onDispose(tiny.dispose);
+  tiny.configure(await readSettings());
   bb.http.experimental_websocket("/tiny-stream", tinySocket(tiny));
   bb.rpc.register(rpcContract, {
     tinyStream: tiny.request,

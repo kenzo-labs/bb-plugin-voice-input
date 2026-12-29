@@ -71,6 +71,10 @@ bb-plugin-voice-input/
 2. The browser streams 16 kHz PCM to one TinyASR worker on the selected device or BB server. Live words appear at the captured selection.
 3. The worker flushes its pending words on stop. The browser applies vocabulary and cleanup to the transcript. The send action submits the original composer once. The draft action leaves it editable. Cancel restores the original content.
 
+### Server warm-up
+
+When server dictation is selected and the verified assets are cached, the plugin loads one unused decoder for the configured language and term preferences. Warming never downloads assets. A recording takes exclusive ownership of the decoder, even if it is still starting. Parallel recordings get separate workers. After the last recording finishes or is cancelled, the used decoder is discarded and a fresh one loads in the background. Switching to device mode releases the idle decoder. A failed warm-up leaves normal on-demand loading available.
+
 ### Server dictation transport
 
 A recording opens a same-origin WebSocket at `/api/v1/plugins/kenzo-voice/http/tiny-stream` with BB's default authentication. The server allocates the session ID internally. After the transport acknowledges with `ready`, the browser sends binary mono PCM16 frames as they arrive, including the prefix buffered during connection. The server serializes decoder calls, emits changed previews and flushes once on `finish`. Only the final response can authorize delivery. The socket closes on completion or cancellation.
