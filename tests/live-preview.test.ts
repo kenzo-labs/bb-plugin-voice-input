@@ -37,9 +37,9 @@ test("preview limits audio to 12 seconds, drops silence and ignores late results
   assert.deepEqual(texts, ["первая фраза"]);
 });
 
-test("streaming catches up while loading, wraps the buffer once and falls back on worker failure", async (t) => {
+test("streaming catches up while loading, preserves the prefix and never falls back to another engine", async (t) => {
   const { publishDictationSettings, resetDictationSettings } = await import("../src/frontend/dictation-settings.ts");
-  publishDictationSettings({ engine: "whisper", language: "auto", uiLanguage: "ru" });
+  publishDictationSettings({ engine: "whisper", streamModel: "tinyasr", tinyLanguage: "auto", uiLanguage: "ru" });
   let input!: (event: unknown) => void;
   let worker!: FakeWorker;
   const messages: (string | Int16Array)[] = [];
@@ -48,7 +48,7 @@ test("streaming catches up while loading, wraps the buffer once and falls back o
     onerror!: () => void;
     terminated = false;
     constructor() { worker = this; }
-    postMessage(data: string | Int16Array) { messages.push(data.slice()); }
+    postMessage(data: string | Int16Array) { messages.push(typeof data === "object" && "language" in data ? String(data.language) : data.slice()); }
     terminate() { this.terminated = true; }
   }
   const original = Object.getOwnPropertyDescriptor(globalThis, "Worker");
@@ -70,7 +70,7 @@ test("streaming catches up while loading, wraps the buffer once and falls back o
   const stop = monitorSpeech(ctx, { connect() {}, disconnect() {} } as unknown as AudioNode, text => output.push(text));
   const push = (n: number) => input({ inputBuffer: { getChannelData: () => new Float32Array(n).fill(.25) } });
   push(16000);
-  assert.deepEqual(messages, ["ru"]);
+  assert.deepEqual(messages, ["auto"]);
   worker.onmessage({ data: true });
   for (let i = 0; i < 44; i++) push(4096);
   assert.equal(messages.slice(1).reduce((n, m) => n + m.length, 0), 16000 + 44 * 4096);
@@ -80,16 +80,16 @@ test("streaming catches up while loading, wraps the buffer once and falls back o
   assert.equal(worker.terminated, true);
   push(16000);
   await new Promise(done => setImmediate(done));
-  assert.equal(requests, 1);
+  assert.equal(requests, 0);
+  assert.equal(await stop.finish(), null);
   stop();
   worker.onmessage({ data: "лишнее" });
-  assert.deepEqual(output, ["текст", "резерв"]);
+  assert.deepEqual(output, ["текст"]);
 
   const second = monitorSpeech(ctx, { connect() {}, disconnect() {} } as unknown as AudioNode, () => {});
   worker.onmessage({ data: true });
   push(16000);
-  assert.equal(second.finish(3000), undefined, "missing audio must use the full recording");
-  const result = second.finish(1000);
+  const result = second.finish();
   assert.equal(messages.at(-1), "finish");
   second();
   worker.onmessage({ data: "unconfirmed" });
@@ -99,7 +99,12 @@ test("streaming catches up while loading, wraps the buffer once and falls back o
 
   const late = monitorSpeech(ctx, { connect() {}, disconnect() {} } as unknown as AudioNode, () => {});
   push(13 * 16000);
-  worker.onmessage({ data: true });
-  assert.equal(late.finish(13000), undefined, "initial audio rolled out before worker loaded");
+  const final = late.finish();
   late();
+  worker.onmessage({ data: true });
+  assert.equal(messages.at(-2)?.length, 13 * 16000);
+  assert.equal(messages.at(-1), "finish");
+  worker.onmessage({ data: { final: "including first words" } });
+  assert.equal(await final, "including first words");
+  assert.equal(requests, 0);
 });

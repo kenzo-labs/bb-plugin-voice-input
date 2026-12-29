@@ -1,0 +1,106 @@
+import { startTinyPreview } from "./tiny-preview.ts";
+import type { StreamPlace } from "../model-hub.ts";
+
+async function rpc(action: string, id: string, language: string, pcm?: string) {
+  const response = await fetch("/api/v1/plugins/kenzo-voice/rpc/tinyStream", {
+    method: "POST", headers: { "content-type": "application/json" },
+    body: JSON.stringify({ action, id, language, pcm }),
+    signal: AbortSignal.timeout(action === "start" ? 70000 : 15000),
+  });
+  if (!response.ok) throw new Error("TinyASR unavailable");
+  const body = await response.json();
+  const result = body.result ?? body;
+  if (!result.ready) throw new Error("TinyASR unavailable");
+  return result.text as string;
+}
+
+// Never mix audio from different models or retry a lost stream on another engine.
+export function tinyStreamSession(language: string, place: StreamPlace, publish: (text: string) => void, terms = true) {
+  const id = crypto.randomUUID();
+  let worker: Worker | undefined;
+  let closed = false;
+  let finishing = false;
+  let ready = false;
+  let busy = false;
+  let queued = 0;
+  let last = "";
+  let frames: Int16Array[] = [];
+  let resolve!: (text: string | null) => void;
+  const result = new Promise<string | null>(done => { resolve = done; });
+  let timer: ReturnType<typeof setTimeout>;
+  function close(text: string | null = null) {
+    if (closed) return;
+    closed = true;
+    clearTimeout(timer);
+    frames = [];
+    worker?.terminate();
+    if (place === "server" && text === null) void rpc("cancel", id, language).catch(() => {});
+    resolve(text);
+  }
+  function preview(text: string) {
+    if (!closed && !finishing && text && text !== last) publish(text);
+    last = text;
+  }
+  async function flush() {
+    if (closed || !ready || busy) return;
+    busy = true;
+    try {
+      if (worker) {
+        for (const frame of frames) worker.postMessage(frame);
+        frames = [];
+        queued = 0;
+        if (finishing) worker.postMessage("finish");
+      } else {
+        // One ordered request at a time. Batch the tail even if it is shorter than 200 ms.
+        while (!closed && (queued >= 3200 || (finishing && queued))) {
+          const samples = new Int16Array(Math.min(queued, 48000));
+          let count = 0;
+          while (count < samples.length) {
+            const frame = frames[0];
+            const take = Math.min(samples.length - count, frame.length);
+            samples.set(frame.subarray(0, take), count);
+            if (take === frame.length) frames.shift();
+            else frames[0] = frame.subarray(take);
+            count += take;
+          }
+          queued -= count;
+          const bytes = new Uint8Array(samples.buffer);
+          let binary = "";
+          for (let i = 0; i < bytes.length; i += 8192) binary += String.fromCharCode(...bytes.subarray(i, i + 8192));
+          preview(await rpc("push", id, language, btoa(binary)));
+        }
+        if (!closed && finishing) close(await rpc("finish", id, language));
+      }
+    } catch { close(); }
+    finally { busy = false; }
+  }
+  function started() {
+    ready = true;
+    void flush();
+  }
+  if (place === "server") {
+    void rpc("start", id, language).then(started, () => close());
+  } else {
+    try {
+      worker = startTinyPreview(language, started, preview, () => close(), close, terms);
+    } catch { close(); }
+  }
+  return {
+    push(frame: Int16Array) {
+      if (closed || finishing) return;
+      queued += frame.length;
+      if (queued > 16000 * 75) return close();
+      frames.push(frame);
+      void flush();
+    },
+    finish() {
+      if (!closed && !finishing) {
+        finishing = true;
+        timer = setTimeout(() => close(), ready ? 15000 : 75000);
+        void flush();
+      }
+      return result;
+    },
+    cancel: () => close(),
+  };
+}

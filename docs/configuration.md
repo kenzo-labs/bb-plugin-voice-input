@@ -105,9 +105,11 @@ Key selection rules:
 | `hotkeyWinAlt`, `hotkeyWinCtrl`, `hotkeyWinShift`, `hotkeyWinMeta` | `false` | modifiers on Windows |
 | `silenceStopSeconds` | `0` | stop on silence, 0–10 s; `0` means off |
 | `autoSend` | `false` | auto-send after insertion |
-| `tinyEnabled` | `true` | Use TinyASR for the local live transcript. Off disables its worker and the settings switch also turns off preview. The selected engine can still provide live text independently. |
-| `tinyLanguage` | `inherit` | Use the configured speech language, or the UI language when speech detection is automatic. Override with `ru`, `en` or `uk` for TinyASR only. |
-| `fastFinish` | `false` | Finalize on device with TinyASR when Live transcript is active for Russian, English or Ukrainian. Automatic language uses the configured UI language. History, vocabulary, AI editing and incomplete streams use the selected engine. |
+| `streamModel` | `""` | Empty uses the file engine. `tinyasr` selects one streaming model for the entire dictation. |
+| `tinyLanguage` | `auto` | Detect once from speech or force `ru`, `en` or `uk`. |
+| `tinyPlace` | `device` | Run on this device or set `server` to stream PCM to BB. |
+| `tinyTerms` | `true` | Normalize spoken BB and LLM in the draft and final result. |
+| `livePreview` | `true` | Display live text inside the composer. Hiding it keeps TinyASR streaming. |
 | `sendOnEnterDuringTranscription` | `false` | `Enter` and `Escape` control an active recording, see [Keys During Dictation](usage.md#keys-during-dictation) |
 | `holdSpace` | `false` | hold Space in the composer to dictate, see [Hold Space to Dictate](usage.md#hold-space-to-dictate) |
 | `holdSpaceAnywhere` | `false` | hold Space to dictate also when nothing has focus |

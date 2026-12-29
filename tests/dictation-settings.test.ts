@@ -41,34 +41,21 @@ test("confirmed publications advance revisions and notify listeners", () => {
   assert.equal(calls, 1);
 });
 
-test("fast finish requires opt-in and preserves the user's recognition pipeline", () => {
-  const local = {
-    fastFinish: true, engine: "whisper", saveRecordings: false, language: "auto", uiLanguage: "ru",
-    cleanupFillers: true, cleanupQuotes: false,
-  };
-  publishDictationSettings(local);
-  assert.deepEqual(getDictationSettings().fastFinish, { fillers: true, quotes: false, language: "auto" });
-  for (const patch of [
-    { livePreview: false }, { fastFinish: false }, { aiPassEnabled: true },
-    { vocabulary: "Kenzo" }, { language: "de" }, { saveRecordings: true }, { engine: "openai" },
-  ]) {
-    publishDictationSettings({ ...local, ...patch });
+test("selecting a file engine does not start TinyASR", () => {
+  for (const engine of ["whisper", "gigaam", "openai"]) {
+    publishDictationSettings({ engine, streamModel: "", tinyLanguage: "uk" });
+    assert.equal(getDictationSettings().previewLanguage, undefined);
     assert.equal(getDictationSettings().fastFinish, undefined);
   }
 });
 
-test("TinyASR mode and language are independent from the fallback engine", () => {
-  const local = { engine: "whisper", language: "de", tinyLanguage: "uk", livePreview: true, saveRecordings: false };
-  publishDictationSettings({ ...local, tinyEnabled: true, fastFinish: true });
-  assert.equal(getDictationSettings().previewLanguage, "uk");
-  assert.equal(getDictationSettings().fastFinish?.language, "uk");
-  publishDictationSettings({ ...local, tinyEnabled: true, fastFinish: false });
-  assert.equal(getDictationSettings().previewLanguage, "uk");
-  assert.equal(getDictationSettings().fastFinish, undefined);
-  publishDictationSettings({ ...local, tinyEnabled: false, fastFinish: true });
-  assert.equal(getDictationSettings().previewLanguage, undefined);
-  assert.equal(getDictationSettings().fastFinish, undefined);
-  publishDictationSettings({ ...local, engine: "openai", tinyEnabled: true, fastFinish: true });
-  assert.equal(getDictationSettings().previewLanguage, undefined);
-  assert.equal(getDictationSettings().livePreview, false);
+test("TinyASR stays independent from file recognition and display preferences", () => {
+  for (const engine of ["whisper", "groq"]) {
+    publishDictationSettings({ engine, streamModel: "tinyasr", language: "de", tinyLanguage: "uk",
+      livePreview: false, saveRecordings: true, aiPassEnabled: true, vocabulary: "Kenzo" });
+    assert.equal(getDictationSettings().livePreview, false);
+    assert.equal(getDictationSettings().previewLanguage, "uk");
+    assert.equal(getDictationSettings().fastFinish?.language, "uk");
+    assert.deepEqual(getDictationSettings().fastFinish?.vocabulary, ["Kenzo"]);
+  }
 });

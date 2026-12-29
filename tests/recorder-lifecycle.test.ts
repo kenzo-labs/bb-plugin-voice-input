@@ -440,3 +440,23 @@ test("the draft text is sent to the server only when the draft context is enable
   publishDictationSettings({ aiPassEnabled: true, aiPassMode: "intent", aiPassThreadContext: true });
   assert.equal((await record()).prompt, "secret draft before cursor");
 });
+
+test("failed TinyASR never uploads a clip, queues a retry or sends unconfirmed words", async t => {
+  const { session, storage, advance } = browser(t);
+  session.setTranscribeFn(null);
+  t.after(resetDictationSettings);
+  publishDictationSettings({ streamModel: "tinyasr", engine: "whisper", tinyPlace: "server" });
+  const calls = t.mock.method(globalThis, "fetch", async () => Response.json({ ok: true, text: "wrong engine" }));
+  const errors = t.mock.method(toast, "error", () => {});
+  // The fake browser has no AudioContext. Even a settings change during
+  // recording must not turn a failed stream into a batch transcription.
+  await session.startRecording({ kind: "new-thread" });
+  advance();
+  publishDictationSettings({ engine: "whisper" });
+  await session.stopAndTranscribe({ forceSend: true });
+  assert.equal(calls.mock.callCount(), 0);
+  assert.equal(errors.mock.callCount(), 1);
+  assert.equal(session.getSnapshot().failedJobs.length, 0);
+  assert.equal(session.getSnapshot().sendingPending, false);
+  assert.equal(storage.has("bb.promptbox.contents-draft-3"), false);
+});

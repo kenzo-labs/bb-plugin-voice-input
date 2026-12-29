@@ -5,6 +5,7 @@
 // Плагин регистрирует сервис «kenzo-voice» с transcribe() и реализует
 // распознавание в host.ts; здесь живут настройки, CLI и доставка на машины.
 import { type BbPluginApi } from "@get-bb/plugin-sdk";
+import { tinyServer, tinyStream } from "./src/tiny-server.js";
 import { readFile } from "node:fs/promises";
 import { hostname } from "node:os";
 import { join } from "node:path";
@@ -72,6 +73,7 @@ const KEY_SLOTS = [
 /** Контракт страницы плагина: она читает состояние и запускает установку. */
 export const rpcContract = defineRpcContract({
   // The recorder must not wait for Python package checks on cold start.
+  tinyStream,
   recorderSettings: {
     input: z.null(),
     output: z.object({ settings: z.record(z.string(), z.union([z.string(), z.number(), z.boolean()])) }),
@@ -437,7 +439,11 @@ export default async function plugin(bb: BbPluginApi) {
 
 
 
+  const tiny = tinyServer(join(bb.server.experimental_dataDir, "plugins", bb.pluginId, "tinyasr"),
+    async () => (await readSettings()).tinyTerms);
+  bb.onDispose(tiny.dispose);
   bb.rpc.register(rpcContract, {
+    tinyStream: tiny.request,
     recorderSettings: async () => ({ settings: { ...(await readSettings()) } }),
     uiLanguage: async () => ({ uiLanguage: (await readSettings()).uiLanguage }),
     state: async (input) => {
@@ -562,11 +568,12 @@ export default async function plugin(bb: BbPluginApi) {
     },
     updateSettings: async (patch) => {
       // Ключ ИИ-прохода секретный: страница его не читает, но записать может.
-      const hostId = await resolveHostId(bb, host, (await readSettings()).machine || undefined);
       const settingsPatch: Record<string, unknown> = { ...patch };
       for (const slot of KEY_SLOTS) {
         const typed = patch[slot.secret];
         const linked = patch[slot.catalog];
+        if (typeof typed !== "string" && !(typeof linked === "string" && linked.length > 0)) continue;
+        const hostId = await resolveHostId(bb, host, (await readSettings()).machine || undefined);
         if (typeof typed === "string") {
           // Ключ, введённый руками, отвязывает поле от каталога.
           await host.call("setSecret", { name: slot.secret, value: typed }, { hostId });

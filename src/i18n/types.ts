@@ -7,18 +7,15 @@ export type Dictionary = {
   language: { label: string; auto: string };
 
   tiny: {
-    preview: string;
-    full: string;
-    cached: string;
     failed: string;
-    inherit: string;
-    fallback: string;
     engine: string;
-    localOnly: string;
-    languageHint: string;
-    offHint: string;
-    previewHint: string;
-    fullHint: string;
+    device: string;
+    server: string;
+    location: string;
+    terms: string;
+    examples: string;
+    hint: string;
+    interrupted: string;
   };
   engines: {
     whisper: { title: string; hint: string };
@@ -83,8 +80,6 @@ export type Dictionary = {
     spaceEnterSendHint: string;
     livePreview: string;
     livePreviewHint: string;
-    fastFinish: string;
-    fastFinishHint: string;
     autoSend: string;
     autoSendHint: string;
     showDictationConfirmation: string;

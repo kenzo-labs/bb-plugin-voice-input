@@ -17,6 +17,7 @@ import { AI_PASS_PROVIDERS, TRANSCRIBE_PROVIDERS, type ProviderInfo } from "./sr
 import { AI_PASS_PROMPT_LIMIT, DEFAULT_INTENT_PROMPT } from "./src/ai-pass-prompts";
 import { dictionary, LANGUAGE_NAMES, UI_LANGUAGES, type Dictionary } from "./src/i18n/index";
 import { dictationBehaviorFromSettings, publishDictationBehavior } from "./src/frontend/dictation-behavior";
+import { models, modelPatch, tinyModel } from "./src/model-hub";
 import { startTinyPreview, tinyModelCached } from "./src/frontend/tiny-preview";
 import { publishDictationSettings, tinyOptions } from "./src/frontend/dictation-settings";
 import { ImprovementAction, ImprovementBanner, improveDictation } from "./src/frontend/improvement-actions";
@@ -86,7 +87,6 @@ const TABS = [
   { id: "data", icon: "Layers" },
 ] as const;
 
-const ENGINE_ORDER: EngineId[] = ["whisper", "gigaam", "groq", "openai", "google"];
 
 const VOCABULARY_LIMIT = 800;
 
@@ -461,8 +461,9 @@ function TinySettings({ t, values, save }: {
   values: SettingsValues;
   save: (patch: SettingsValues) => Promise<void>;
 }) {
-  const { local, active, language, fast } = tinyOptions(values);
-  const mode = !active ? "off" : values.fastFinish ? "full" : "preview";
+  const { language, place } = tinyOptions(values);
+  const rpc = useRpc<typeof rpcContract>();
+  const spec = tinyModel;
   const [model, setModel] = useState<"checking" | "ready" | "missing" | "loading" | "error">("checking");
   useEffect(() => {
     let disposed = false;
@@ -471,51 +472,51 @@ function TinySettings({ t, values, save }: {
       worker?.terminate();
       if (!disposed) setModel(ready ? "ready" : "error");
     };
-    if (model === "checking") {
+    if (place === "server" && (model === "checking" || model === "loading")) {
+      void rpc.call("tinyStream", { action: model === "checking" ? "status" : "install" })
+        .then(({ ready }) => { if (!disposed) setModel(ready ? "ready" : "missing"); })
+        .catch(() => finish(false));
+    } else if (model === "checking") {
       void tinyModelCached().then(cached => {
         if (!disposed) setModel(cached ? "ready" : "missing");
       }).catch(() => finish(false));
     } else if (model === "loading") {
       try {
-        worker = startTinyPreview(language ?? "en", () => finish(true), () => {}, () => finish(false));
+        worker = startTinyPreview(language, () => finish(true), () => {}, () => finish(false));
       } catch { finish(false); }
     }
     return () => { disposed = true; worker?.terminate(); };
-  }, [model, language]);
+  }, [model, language, place, rpc]);
 
-  const hint = !local ? t.tiny.localOnly : active && !language ? t.tiny.languageHint :
-    mode === "full" && !fast ? t.dictation.fastFinishHint : mode === "off" ? t.tiny.offHint : mode === "full" ? t.tiny.fullHint : t.tiny.previewHint;
+  const labels = { auto: t.general.languageAuto, ru: "Русский", en: "English", uk: "Українська" };
   return (
-    <section className="vi-tiny" aria-label="TinyASR">
-      <div className="vi-tiny-heading">
-        <strong>TinyASR</strong>
-        <span className="vi-readiness" data-ready={model === "ready"}>
-          {model === "ready" ? t.tiny.cached : model === "error" ? t.tiny.failed :
-           model === "missing" ? "36 MB" : t.status.loading}
+    <section className="vi-tiny" aria-label={spec.title}>
+      <div className="vi-engine vi-tiny-heading" aria-current="true">
+        <span>{spec.title}</span>
+        <span className="vi-readiness" data-ready={model === "ready"} aria-live="polite">
+          {model === "ready" ? t.status.ready : model === "error" ? t.tiny.failed :
+           model === "missing" ? "40 MB" : t.status.loading}
+          {(model === "missing" || model === "error") && (
+            <button type="button" onClick={() => setModel("loading")}>
+              {model === "error" ? t.voice.errorRetry : t.voice.errorDownload}
+            </button>
+          )}
         </span>
-        {(model === "missing" || model === "error") && (
-          <button type="button" onClick={() => setModel("loading")}>
-            {model === "error" ? t.voice.errorRetry : t.voice.errorDownload}
-          </button>
-        )}
       </div>
-      <div className="vi-modes" role="group" aria-label="TinyASR">
-        {(["off", "preview", "full"] as const).map(item => (
-          <button key={item} type="button" disabled={!local} aria-pressed={mode === item}
-            onClick={() => void save({ tinyEnabled: item !== "off", livePreview: item !== "off", fastFinish: item === "full" })}>
-            {item === "off" ? t.dictation.silenceStopOff : t.tiny[item]}
-          </button>
+      <div className="vi-modes" role="group" aria-label={t.tiny.location}>
+        {spec.places.map(item => (
+          <button key={item} type="button" aria-pressed={place === item}
+            onClick={() => void save({ tinyPlace: item })}>{t.tiny[item]}</button>
         ))}
       </div>
-      {active && <label className="vi-tiny-language">
+      <label className="vi-tiny-language">
         {t.general.speechLanguage}
-        <Select value={String(values.tinyLanguage ?? "inherit")} onChange={tinyLanguage => void save({ tinyLanguage })}
-          options={[
-            { value: "inherit", label: t.tiny.inherit + (language ? " · " + language.toUpperCase() : "") },
-            { value: "ru", label: "Русский" }, { value: "en", label: "English" }, { value: "uk", label: "Українська" },
-          ]} />
-      </label>}
-      <p className="text-xs text-muted-foreground" aria-live="polite">{hint}</p>
+        <Select value={language} onChange={tinyLanguage => void save({ tinyLanguage })}
+          options={spec.languages.map(value => ({ value, label: labels[value] }))} />
+      </label>
+      <Toggle label={t.tiny.terms} hint={t.tiny.examples} checked={values.tinyTerms !== false}
+        onChange={tinyTerms => void save({ tinyTerms })} />
+      <p className="text-xs text-muted-foreground">{t.tiny.hint}</p>
     </section>
   );
 }
@@ -698,7 +699,7 @@ function VoiceInputSettings() {
         ))}
       </div>
 
-      {state.error && (
+      {state.error && !tiny.active && (
         <p className="text-sm text-destructive">
           {t.errors.machineUnreachable(state.error)}
         </p>
@@ -706,13 +707,22 @@ function VoiceInputSettings() {
 
       {tab === "general" && (
         <div className="flex flex-col gap-4">
-          <TinySettings t={t} values={values} save={save} />
           <div className="vi-engines">
-            <h3 className="vi-engine-title">{tiny.fast ? t.tiny.fallback : t.tiny.engine}</h3>
-            {ENGINE_ORDER.map((id) => {
+            <h3 className="vi-engine-title">{t.tiny.engine}</h3>
+            {models.map((model) => {
+              if (model.kind === "stream") return tiny.active
+                ? <TinySettings key={model.id + tiny.place} t={t} values={values} save={save} />
+                : (
+                  <button type="button" key={model.id} className="vi-engine" aria-pressed={false}
+                    onClick={() => void save(modelPatch(model.id))}>
+                    <span>{model.title}</span>
+                    <span className="vi-readiness">{t.tiny[tiny.place]}</span>
+                  </button>
+                );
+              const id = model.id;
               const engine = { id, ...t.engines[id] };
               const status = state.engines.find((item) => item.engine === engine.id);
-              const selected = state.activeEngine === engine.id;
+              const selected = !tiny.active && values.engine === engine.id;
               // Движок, которого на выбранной машине не поднять, выбрать нельзя.
               const unavailable = status ? status.supported === false : false;
               return (
@@ -721,7 +731,7 @@ function VoiceInputSettings() {
                   type="button"
                   disabled={unavailable}
                   title={status?.unsupportedReason ?? undefined}
-                  onClick={() => void save({ engine: engine.id })}
+                  onClick={() => { if (!selected) void save(modelPatch(engine.id)); }}
                   aria-pressed={selected}
                   className="vi-engine"
                 >
@@ -735,95 +745,97 @@ function VoiceInputSettings() {
             })}
           </div>
 
-          {tiny.local && !tiny.active && (
+          {(tiny.active || tiny.local) && (
             <Toggle
               label={t.dictation.livePreview}
               hint={t.dictation.livePreviewHint}
               checked={values.livePreview !== false}
-              onChange={(livePreview) => void save({ livePreview, tinyEnabled: false })}
+              onChange={(livePreview) => void save({ livePreview })}
             />
           )}
 
-          {activeEngine && !activeEngine.ready && (
-            <Button
-              size="sm"
-              disabled={busy !== null}
-              onClick={() => void runEngineAction(state.activeEngine as EngineId, "setup")}
-            >
-              {busy ? t.general.installing : `${t.general.installEngine} «${state.activeEngine}»`}
-            </Button>
-          )}
+          {!tiny.active && <>
+            {activeEngine && !activeEngine.ready && (
+              <Button
+                size="sm"
+                disabled={busy !== null}
+                onClick={() => void runEngineAction(state.activeEngine as EngineId, "setup")}
+              >
+                {busy ? t.general.installing : `${t.general.installEngine} «${state.activeEngine}»`}
+              </Button>
+            )}
 
-          {progress && (
-            <div className="flex flex-col gap-1">
-              <ProgressBar percent={progress.percent} />
-              <span className="text-xs text-muted-foreground">
-                {t.general.downloading(progress.engine)}
-                {progress.percent !== null ? ` — ${progress.percent.toFixed(1)} %` : ""}
-                {progress.totalBytes
-                  ? ` (${formatBytes(progress.downloadedBytes ?? 0)} / ${formatBytes(progress.totalBytes)})`
-                  : ""}
-              </span>
-            </div>
-          )}
+            {progress && (
+              <div className="flex flex-col gap-1">
+                <ProgressBar percent={progress.percent} />
+                <span className="text-xs text-muted-foreground">
+                  {t.general.downloading(progress.engine)}
+                  {progress.percent !== null ? ` — ${progress.percent.toFixed(1)} %` : ""}
+                  {progress.totalBytes
+                    ? ` (${formatBytes(progress.downloadedBytes ?? 0)} / ${formatBytes(progress.totalBytes)})`
+                    : ""}
+                </span>
+              </div>
+            )}
 
-          {state.activeEngine === "whisper" && (
+            {state.activeEngine === "whisper" && (
+              <Row
+                label={t.general.whisperModel}
+                hint={t.general.whisperModelHint}
+              >
+                <Select
+                  value={String(values.whisperModel ?? "")}
+                  options={state.whisperModelOptions.map((option) => ({
+                    value: option,
+                    label: option.includes("4-bit") ? t.general.model4bit
+                      : option.includes("large-v3") ? t.general.modelFull : option,
+                  }))}
+                  onChange={(next) => void save({ whisperModel: next })}
+                />
+              </Row>
+            )}
+
             <Row
-              label={t.general.whisperModel}
-              hint={t.general.whisperModelHint}
+              label={t.machine.label}
+              hint={t.machine.hint}
             >
               <Select
-                value={String(values.whisperModel ?? "")}
-                options={state.whisperModelOptions.map((option) => ({
-                  value: option,
-                  label: option.includes("4-bit") ? t.general.model4bit
-                    : option.includes("large-v3") ? t.general.modelFull : option,
-                }))}
-                onChange={(next) => void save({ whisperModel: next })}
+                value={String(values.machine ?? "")}
+                options={[
+                  { value: "", label: t.machine.auto },
+                  ...state.machines.map((item) => ({
+                    value: item.id,
+                    label: item.localEnginesPossible
+                      ? item.name
+                      : t.machine.cloudOnly(item.name),
+                  })),
+                ]}
+                onChange={(next) => void save({ machine: next })}
               />
             </Row>
-          )}
 
-          <Row
-            label={t.machine.label}
-            hint={t.machine.hint}
-          >
-            <Select
-              value={String(values.machine ?? "")}
-              options={[
-                { value: "", label: t.machine.auto },
-                ...state.machines.map((item) => ({
-                  value: item.id,
-                  label: item.localEnginesPossible
-                    ? item.name
-                    : t.machine.cloudOnly(item.name),
-                })),
-              ]}
-              onChange={(next) => void save({ machine: next })}
-            />
-          </Row>
+            <Row label={t.general.speechLanguage} hint={t.general.speechLanguageHint}>
+              <Select
+                value={String(values.language ?? "auto")}
+                options={[
+                  { value: "auto", label: t.general.languageAuto },
+                  ...Object.entries(t.general.speechLanguages).map(([code, label]) => ({
+                    value: code,
+                    label,
+                  })),
+                ]}
+                onChange={(next) => void save({ language: next })}
+              />
+            </Row>
 
-          <Row label={t.general.speechLanguage} hint={t.general.speechLanguageHint}>
-            <Select
-              value={String(values.language ?? "auto")}
-              options={[
-                { value: "auto", label: t.general.languageAuto },
-                ...Object.entries(t.general.speechLanguages).map(([code, label]) => ({
-                  value: code,
-                  label,
-                })),
-              ]}
-              onChange={(next) => void save({ language: next })}
-            />
-          </Row>
-
-          <p className="vi-details text-xs text-muted-foreground">
-            {t.general.machineLine(
-              state.machine ?? "—",
-              state.pythonPath ?? t.general.notFound,
-              state.ffmpegPath ?? t.general.notFound,
-            )}
-          </p>
+            <p className="vi-details text-xs text-muted-foreground">
+              {t.general.machineLine(
+                state.machine ?? "—",
+                state.pythonPath ?? t.general.notFound,
+                state.ffmpegPath ?? t.general.notFound,
+              )}
+            </p>
+          </>}
         </div>
       )}
 
@@ -1154,8 +1166,8 @@ function VoiceInputSettings() {
               }
               catalog={catalog}
               catalogName={String(values[`${provider.id}KeyCatalog`] ?? "")}
-              selected={state.activeEngine === provider.id}
-              onSelect={() => void save({ engine: provider.id })}
+              selected={!tiny.active && state.activeEngine === provider.id}
+              onSelect={() => void save(modelPatch(provider.id as EngineId))}
               onChange={(patch) => void save(patch)}
             />
           ))}

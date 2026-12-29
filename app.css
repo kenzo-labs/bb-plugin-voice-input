@@ -133,13 +133,14 @@ body > #bb-voice-active-bar {
   text-overflow: ellipsis;
   white-space: nowrap;
 }
-#bb-voice-active-bar[data-phase="transcribing"] #bb-voice-center-wrap {
-  padding-inline: 14px;
-  color: var(--foreground);
-  box-shadow: none;
-  background: var(--muted);
+#bb-voice-active-bar[data-phase="transcribing"] #bb-voice-clock {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  clip-path: inset(50%);
 }
-#bb-voice-active-bar #bb-voice-stop-btn:disabled { padding: 0; }
+#bb-voice-active-bar[data-phase="transcribing"] #bb-voice-center-wrap { padding-right: 12px; }
+#bb-voice-active-bar[data-phase="transcribing"] canvas { opacity: .7; }
 #bb-voice-active-bar #bb-voice-badge { width: auto; min-width: 0; max-width: 24vw; }
 #bb-voice-confirm-btn { background: var(--foreground); color: var(--background); }
 #bb-voice-confirm-btn:disabled { cursor: progress; opacity: .7; }
@@ -212,8 +213,8 @@ body > #bb-voice-active-bar {
   border: 1px solid color-mix(in srgb, currentColor 25%, transparent);
   border-radius: 50%;
 }
-.vi-engine[aria-pressed=true]::before { border: 4px solid var(--vi-accent); }
-.vi-engine[aria-pressed=true] { background: color-mix(in srgb, var(--vi-accent) 7%, transparent); }
+.vi-engine:is([aria-pressed=true],[aria-current=true])::before { border: 4px solid var(--vi-accent); }
+.vi-engine:is([aria-pressed=true],[aria-current=true]) { background: color-mix(in srgb, var(--vi-accent) 7%, transparent); }
 .vi-engine:disabled { opacity: .6; cursor: not-allowed; }
 .vi-engine:enabled:hover { background-color: var(--muted); }
 .vi-engine small { grid-column: 2 / -1; }
@@ -332,20 +333,20 @@ body > #bb-voice-active-bar {
   padding: 2px 0 16px;
   border-bottom: 1px solid var(--vi-line);
 }
-.vi-tiny-heading, .vi-tiny-language {
+.vi-tiny-language {
   display: flex;
   align-items: center;
   gap: 10px;
   font-size: 14px;
 }
-.vi-tiny-heading strong, .vi-engine-title { font-size: 15px; font-weight: 600; }
+.vi-engine-title { font-size: 15px; font-weight: 600; }
 .vi-engine-title { margin-bottom: 6px; }
-.vi-tiny-heading button { margin-left: auto; color: var(--vi-accent); font-size: 13px; }
+.vi-tiny-heading button { margin-left: 6px; color: var(--vi-accent); font-size: 13px; }
 .vi-tiny-language { justify-content: space-between; }
 .vi-tiny .vi-tiny-language select { width: auto; max-width: 62%; }
 .vi-modes {
   display: grid;
-  grid-template-columns: repeat(3, 1fr);
+  grid-template-columns: repeat(2, 1fr);
   border-radius: 11px;
   background: color-mix(in srgb, currentColor 6%, transparent);
   padding: 3px;

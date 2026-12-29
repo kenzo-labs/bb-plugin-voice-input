@@ -267,3 +267,27 @@ test("the microphone can read preview preferences without probing the machine", 
     assert.equal(calls.some(({ method }) => method === "status"), false);
   });
 });
+
+test("bundled TinyASR worker accepts PCM and finalizes without a recognition machine", {
+  skip: !process.env.TINYASR_CACHE,
+}, async () => {
+  const { mkdtemp, mkdir, copyFile, rm } = await import("node:fs/promises");
+  const { tinyAssets } = await import("../src/tiny-decoder.ts");
+  const dataDir = await mkdtemp(join(tmpdir(), "tinyasr-test-"));
+  const dir = join(dataDir, "plugins", "kenzo-voice", "tinyasr");
+  const { bb, harness } = createFakePluginHost({ pluginId: "kenzo-voice", dataDir });
+  try {
+    await mkdir(dir, { recursive: true });
+    for (const [, hash] of tinyAssets) await copyFile(join(process.env.TINYASR_CACHE, hash), join(dir, hash));
+    await plugin(bb);
+    const id = crypto.randomUUID();
+    const rpc = (action, pcm) => harness.behavior.callRpc("tinyStream", { id, action, language: "auto", pcm });
+    assert.equal((await rpc("status")).ready, true);
+    assert.equal((await rpc("start")).ready, true);
+    await rpc("push", Buffer.alloc(32000, 4).toString("base64"));
+    assert.equal(typeof (await rpc("finish")).text, "string");
+  } finally {
+    await harness.lifecycle.dispose();
+    await rm(dataDir, { recursive: true, force: true });
+  }
+});

@@ -18,7 +18,7 @@ The default hotkey is **right Option** on macOS and other systems and **right Ct
 Recordings shorter than 500 ms are discarded with a "too short" message. While recording, a bar with the sound waveform is shown in the composer. Recording is not interrupted when you move between threads, files and settings.
 
 > [!NOTE]
-> **Live transcript** uses a rolling 12-second window on the selected Whisper or GigaAM machine, routed through the BB server. Each preview uses a temporary WAV file that the host removes after recognition. Previews never enter history or AI editing. With a draft already present, the preview appears above the editor. Only the final transcript changes the draft. You can disable this under General or with `bb kenzo-voice config livePreview false`.
+> **Live transcript** appears inside the original draft at the captured selection. Cancel restores the selection and text. TinyASR consumes a single stream on the selected device or BB server. Optional Whisper and GigaAM previews use a rolling 12-second window on the recognition machine before processing the full recording. Cloud engines process only the final recording.
 
 ## Where the Text Goes
 

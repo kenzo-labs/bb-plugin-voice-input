@@ -27,7 +27,7 @@ import {
   type ComposerDestination,
 } from "./composer-delivery.ts";
 import { createSilenceState, readDictationBehavior, silenceStep, type DictationBehavior, type SilenceState } from "./dictation-behavior.ts";
-import { getDictationSettings, isAiPassContextDraftEnabled, isAiPassThreadContextEnabled, manualEditingEnabled } from "./dictation-settings.ts";
+import { formatTerms, getDictationSettings, loadDictationSettings, isAiPassContextDraftEnabled, isAiPassThreadContextEnabled, manualEditingEnabled } from "./dictation-settings.ts";
 
 import { failedItemMatches, voiceScopeKey, type RecoveryReason } from "../modules/dictation/models/recovery.ts";
 import {
@@ -178,6 +178,7 @@ export class GlobalVoiceSession {
   private activeRetry: object | null = null;
 
   private inline?: ComposerPreview;
+  private recordingSettings?: ReturnType<typeof getDictationSettings>;
   private stopPreview?: ReturnType<typeof monitorSpeech>;
   private audioContext: AudioContext | null = null;
   private analyser: AnalyserNode | null = null;
@@ -359,6 +360,8 @@ export class GlobalVoiceSession {
     });
 
     try {
+      const loading = !getDictationSettings().ready && typeof window !== "undefined" && !this.transcribeFn
+        ? loadDictationSettings(AbortSignal.timeout(2500)) : undefined;
       const stream = await navigator.mediaDevices.getUserMedia({
         audio: {
           echoCancellation: true,
@@ -367,11 +370,13 @@ export class GlobalVoiceSession {
         },
       });
 
+      if (loading) await loading;
       if (generation !== this.recordingGeneration) {
         for (const track of stream.getTracks()) track.stop();
         return false;
       }
 
+      const settings = this.recordingSettings = getDictationSettings();
       this.mediaStream = stream;
       this.mimeType = resolveAudioMimeType();
 
@@ -393,10 +398,12 @@ export class GlobalVoiceSession {
           this.analyser = analyser;
           this.timeData = new Uint8Array(new ArrayBuffer(analyser.fftSize));
           this.frequencyData = new Uint8Array(new ArrayBuffer(analyser.frequencyBinCount));
-          if (getDictationSettings().livePreview) {
+          if (!this.transcribeFn && (settings.livePreview || settings.fastFinish)) {
             this.stopPreview = monitorSpeech(audioCtx, source, (preview) => {
               if (generation === this.recordingGeneration && this.snapshot.state === "recording") {
-                this.updateSnapshot({ preview });
+                if (settings.livePreview) {
+                  this.updateSnapshot({ preview: settings.fastFinish ? formatTerms(preview, settings.fastFinish) : preview });
+                }
               }
             });
           }
@@ -748,7 +755,7 @@ export class GlobalVoiceSession {
     const generation = this.recordingGeneration;
     const destination = this.composerDestination;
     const sourceRoot = this.sourceRoot;
-    const settings = getDictationSettings();
+    const settings = this.recordingSettings ?? getDictationSettings();
     const passiveAutoSend =
       !(typeof options === "object" && options?.draftOnly) &&
       settings.ready &&
@@ -759,7 +766,13 @@ export class GlobalVoiceSession {
     this.forceSendPending = sendPending;
     this.updateSnapshot({ state: "transcribing", sendingPending: sendPending });
 
-    await new Promise<void>((resolve) => {
+    const fast = customTranscribeFn || this.transcribeFn ? undefined : settings.fastFinish;
+    const final = fast && duration >= 500 ? this.stopPreview?.finish() : undefined;
+    if (final && this.stopPreview) {
+      this.finalAbort = new AbortController();
+      this.finalAbort.signal.addEventListener("abort", this.stopPreview.cancel, { once: true });
+    }
+    if (!fast) await new Promise<void>((resolve) => {
       if (!recorder || recorder.state === "inactive") {
         resolve();
         return;
@@ -782,13 +795,10 @@ export class GlobalVoiceSession {
     });
 
     if (generation !== this.recordingGeneration) return;
-    const fast = settings.fastFinish;
-    const final = fast && !customTranscribeFn && !this.transcribeFn && duration >= 500 && this.recordedChunks.length
-      ? this.stopPreview?.finish(duration) : undefined;
     this.cleanupAudio();
     const transcriptionGeneration = this.recordingGeneration;
 
-    if (duration < 500 || this.recordedChunks.length === 0) {
+    if (duration < 500 || (!fast && this.recordedChunks.length === 0)) {
       this.forceSendPending = false;
       this.sourceRoot = null;
       this.composerDestination = null;
@@ -804,9 +814,22 @@ export class GlobalVoiceSession {
       : this.mimeType.includes("wav") ? "wav"
       : "webm";
 
-    const rawText = final ? await final : "";
+    const rawText = (await final) ?? "";
     if (transcriptionGeneration !== this.recordingGeneration) return;
-    const text = fast && rawText ? cleanupText(rawText, fast).trim() : "";
+    const text = fast && rawText ? cleanupText(formatTerms(rawText, fast), fast).trim() : "";
+    if (fast && !text) {
+      // Preserve the last visible hypothesis for manual review only. Never queue
+      // its delivery or a retry against the file transcription engine.
+      this.finalAbort = null;
+      this.forceSendPending = false;
+      this.sourceRoot = null;
+      this.composerDestination = null;
+      this.inline?.unlock();
+      this.inline = undefined;
+      this.updateSnapshot({ state: "idle", target: null, sendingPending: false });
+      this.notifyError(words().tiny.interrupted);
+      return;
+    }
     await this.runTranscription(
       transcriptionGeneration,
       currentTarget,
@@ -1104,6 +1127,7 @@ export class GlobalVoiceSession {
   private cleanupAudio() {
     this.stopPreview?.();
     this.stopPreview = undefined;
+    this.recordingSettings = undefined;
     this.silence = null;
     this.recordingGeneration += 1;
     const recorder = this.mediaRecorder;

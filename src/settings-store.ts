@@ -5,6 +5,7 @@
 // секретного ключа, живёт в собственном хранилище, а страница раскладывает их
 // по вкладкам. Секрет остаётся дескриптором: BB держит его в файле 0600 и
 // не отдаёт во фронтенд.
+import { streamIds, streamLanguages, streamPlaces } from "./model-hub.ts";
 import { z } from "zod";
 import { ENGINE_IDS, LANGUAGES } from "./contract.ts";
 import { UI_LANGUAGES } from "./i18n/index.ts";
@@ -78,9 +79,10 @@ export const storedSettingsSchema = z
     spaceHoldDelayMs: z.number().int().min(150).max(1000),
     spaceEnterSend: z.boolean(),
     livePreview: z.boolean(),
-    tinyEnabled: z.boolean(),
-    tinyLanguage: z.enum(["inherit", "ru", "en", "uk"]),
-    fastFinish: z.boolean(),
+    streamModel: z.enum(["", ...streamIds]),
+    tinyLanguage: z.enum(streamLanguages),
+    tinyPlace: z.enum(streamPlaces),
+    tinyTerms: z.boolean(),
     autoSend: z.boolean(),
     silenceStopSeconds: z.number().min(0).max(10),
     showDictationConfirmation: z.boolean(),
@@ -144,9 +146,10 @@ export const DEFAULT_SETTINGS: StoredSettings = {
     spaceHoldDelayMs: 300,
     spaceEnterSend: false,
     livePreview: true,
-    tinyEnabled: true,
-    tinyLanguage: "inherit",
-    fastFinish: false,
+    streamModel: "",
+    tinyLanguage: "auto",
+    tinyPlace: "device",
+    tinyTerms: true,
     autoSend: false,
     silenceStopSeconds: 0,
     showDictationConfirmation: true,
@@ -176,6 +179,13 @@ export function mergeSettings(stored: unknown): StoredSettings {
     });
     if (field.success) {
       result[key] = source[key];
+    }
+  }
+  if (!("streamModel" in source) && source.fastFinish === true && source.tinyEnabled !== false &&
+      source.livePreview !== false && (result.engine === "whisper" || result.engine === "gigaam")) {
+    result.streamModel = "tinyasr";
+    if (source.tinyLanguage === "inherit" && (result.language === "ru" || result.language === "en")) {
+      result.tinyLanguage = result.language;
     }
   }
   return result as StoredSettings;

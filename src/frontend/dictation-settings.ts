@@ -1,7 +1,11 @@
+import { parseVocabulary } from "../vocabulary.ts";
+import { repairTerms } from "../term-repair.ts";
+import { tinyModel, type StreamPlace } from "../model-hub.ts";
+
 export type DictationSettings = {
   livePreview: boolean;
   previewLanguage?: string;
-  fastFinish?: { fillers: boolean; quotes: boolean; language: string };
+  fastFinish?: { fillers: boolean; quotes: boolean; language: string; place: StreamPlace; terms: boolean; vocabulary: string[] };
   aiPassEnabled: boolean;
   aiPassTrigger: "automatic" | "manual";
   aiPassMode: "terms" | "intent";
@@ -38,14 +42,19 @@ export function subscribeDictationSettings(listener: () => void) {
 
 export function tinyOptions(settings: Record<string, unknown>) {
   const local = settings.engine === "whisper" || settings.engine === "gigaam";
-  const active = local && settings.livePreview !== false && settings.tinyEnabled !== false;
-  const inherited = settings.language === "auto" ? settings.uiLanguage : settings.language;
-  const selected = settings.tinyLanguage;
-  const code = selected && selected !== "inherit" ? selected : inherited;
-  const language = code === "ru" || code === "en" || code === "uk" ? code : undefined;
-  const fast = active && !!language && settings.fastFinish === true &&
-    settings.saveRecordings === false && !settings.aiPassEnabled && !settings.vocabulary;
-  return { local, active, language, fast };
+  const active = settings.streamModel === tinyModel.id;
+  const code = settings.tinyLanguage;
+  const language = code === "ru" || code === "en" || code === "uk" ? code : "auto";
+  const place: StreamPlace = settings.tinyPlace === "server" ? "server" : "device";
+  return { local, active, language, place };
+}
+
+export function formatTerms(text: string, options: NonNullable<DictationSettings["fastFinish"]>) {
+  if (options.terms) {
+    text = text.replace(/(?<![\p{L}\p{N}])(?:бб|би[- ]?би|b[- ]?b)(?![\p{L}\p{N}])/giu, "BB")
+      .replace(/(?<![\p{L}\p{N}])(?:[аэе]?ллм|(?:[эе]л[ь]?[- ]?){2}[эе]м|l[- ]?l[- ]?m)(?![\p{L}\p{N}])/giu, "LLM");
+  }
+  return options.vocabulary.length ? repairTerms(text, options.vocabulary) : text;
 }
 
 /** Publish only settings confirmed by the server, not optimistic form edits. */
@@ -63,15 +72,16 @@ export function publishDictationSettings(settings: Record<string, unknown>) {
   editorSignature = signature;
   const nextThreadContext = settings.aiPassThreadContext === true;
   const nextContextDraft = settings.aiPassContextDraft !== false;
-  const { active, language, fast } = tinyOptions(settings);
+  const { active, language, place } = tinyOptions(settings);
   const next = {
-    ...(fast ? { fastFinish: {
+    ...(active ? { fastFinish: {
       fillers: settings.cleanupFillers !== false,
       quotes: settings.cleanupQuotes !== false,
-      language: settings.tinyLanguage && settings.tinyLanguage !== "inherit" ? String(language) : String(settings.language),
+      language, place, terms: settings.tinyTerms !== false,
+      vocabulary: settings.vocabularyRepair === false ? [] : parseVocabulary(String(settings.vocabulary ?? "")),
     } } : {}),
-    ...(active && language ? { previewLanguage: language } : {}),
-    livePreview: settings.livePreview !== false && (settings.engine === "whisper" || settings.engine === "gigaam"),
+    ...(active ? { previewLanguage: language } : {}),
+    livePreview: settings.livePreview !== false && (active || settings.engine === "whisper" || settings.engine === "gigaam"),
     aiPassEnabled: settings.aiPassEnabled === true,
     aiPassTrigger: settings.aiPassTrigger === "manual" ? "manual" : "automatic",
     aiPassMode: settings.aiPassMode === "intent" ? "intent" : "terms",

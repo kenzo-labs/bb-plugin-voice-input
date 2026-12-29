@@ -68,7 +68,7 @@ bb-plugin-voice-input/
 ## From Recording to Draft
 
 1. The browser starts recording on the microphone button or the hotkey and remembers the composer where it started.
-2. After stopping, the audio is encoded as base64 and sent to the server: through the BB voice service `kenzo-voice` or the fallback `transcribeAudio` RPC request.
+2. For TinyASR the browser sends 16 kHz PCM to one worker on the selected device or BB server. The worker flushes its pending words on stop and the browser applies vocabulary and cleanup before step 5. For batch engines the audio is encoded as base64 and sent to the server: through the BB voice service `kenzo-voice` or the fallback `transcribeAudio` RPC request.
 3. The server picks the path:
    - a cloud engine, a key from Env Catalog and no environment variable set — the server recognizes it itself via `src/pipeline.ts`;
    - otherwise — it calls `transcribeDirect` on the recognition machine.
@@ -99,3 +99,7 @@ Loading a model cold takes tens of seconds, so recognition is done by a daemon r
 - [API Reference](api.md) — RPC methods and the voice service
 - [Configuration](configuration.md) — where data is stored
 - [Development and Testing](development.md) — building and verifying changes
+
+### Dictation model registry
+
+`src/model-hub.ts` defines the settings list and how a selection maps to persisted settings. For a new batch engine register its contract and backend, add its entry and localized labels, and test the switch from a stream. A new streaming runtime needs its own adapter for ordered PCM, finish and cancellation. The browser and portable server runtime share a WASM decoder. On Linux, an optional native worker uses the same pinned upstream revision and weights. Run `scripts/build-tiny-native.sh /path/to/plugins/kenzo-voice/tinyasr` with Rust, curl and gzip on the BB server to install it in the model cache. The server picks the runtime before the first frame and keeps it until finish or cancellation. Run `TINYASR_CACHE=/path/to/cache npm run test:server` after building to exercise the packaged worker with verified model assets.

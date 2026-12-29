@@ -1,8 +1,7 @@
 import { getDictationSettings } from "./dictation-settings.ts";
-import { startTinyPreview } from "./tiny-preview.ts";
+import { tinyStreamSession } from "./tiny-stream.ts";
 
-// A rolling 12 s window bounds both memory and inference time. The full
-// MediaRecorder recording remains the only source for the final draft.
+// Batch engines use a rolling preview. Streaming models consume each frame once.
 const RATE = 16_000;
 const LIMIT = RATE * 12;
 
@@ -24,35 +23,14 @@ export function monitorSpeech(ctx: AudioContext, source: AudioNode, publish: (te
   let voiced = false;
   let pending: AbortController | null = null;
   let stopped = false;
-  let worker: Worker | null = null;
-  let streaming = false;
-  let captured = 0;
-  let complete = false;
-  const language = getDictationSettings().previewLanguage;
-  const fallback = () => {
-    worker?.terminate();
-    worker = null;
-    streaming = false;
-  };
-  if (language && typeof Worker !== "undefined") {
-    try {
-      worker = startTinyPreview(language, () => {
-        if (stopped || !worker) return;
-        streaming = true;
-        complete = captured <= LIMIT;
-        pending?.abort();
-        // Catch up on speech that arrived while the model was loading.
-        if (length) worker.postMessage(length < LIMIT ? buffer.subarray(0, length) : writeWindow());
-      }, text => { if (!stopped && streaming) publish(text); }, fallback);
-    } catch {
-      fallback();
-    }
-  }
+  const options = getDictationSettings().fastFinish;
+  const stream = options ? tinyStreamSession(options.language, options.place, publish, options.terms) : undefined;
+  let finishing = false;
 
   function stop() {
     if (stopped) return;
     stopped = true;
-    fallback();
+    if (!finishing) stream?.cancel();
     pending?.abort();
     processor.onaudioprocess = null;
     processor.disconnect();
@@ -93,6 +71,7 @@ export function monitorSpeech(ctx: AudioContext, source: AudioNode, publish: (te
   processor.onaudioprocess = ({ inputBuffer }) => {
     const data = inputBuffer.getChannelData(0);
     const step = ctx.sampleRate / RATE;
+    const frame = stream ? new Int16Array(Math.ceil(data.length / step)) : undefined;
     let power = 0;
     for (let i = 0; i < data.length; i++) power += data[i] * data[i];
     if (power / data.length > 0.00004) voiced = true;
@@ -100,16 +79,19 @@ export function monitorSpeech(ctx: AudioContext, source: AudioNode, publish: (te
       let sum = 0;
       const end = Math.min(data.length, Math.max(Math.floor(i) + 1, Math.floor(i + step)));
       for (let j = Math.floor(i); j < end; j++) sum += data[j];
-      buffer[cursor] = Math.round(Math.max(-1, Math.min(1, sum / (end - Math.floor(i)))) * 32767);
+      const sample = Math.round(Math.max(-1, Math.min(1, sum / (end - Math.floor(i)))) * 32767);
+      if (frame) {
+        frame[fresh++] = sample;
+        continue;
+      }
+      buffer[cursor] = sample;
       cursor = (cursor + 1) % LIMIT;
       length = Math.min(length + 1, LIMIT);
       fresh++;
-      captured++;
     }
-    if (streaming && worker) {
-      const count = Math.min(LIMIT, Math.ceil(data.length / step));
-      if (cursor < count) worker.postMessage(buffer.subarray(LIMIT - (count - cursor)));
-      if (cursor) worker.postMessage(buffer.subarray(Math.max(0, cursor - count), cursor));
+    if (frame && stream) {
+      stream.push(frame);
+      fresh = 0;
     } else if (fresh >= 1.6 * RATE && voiced && !pending) {
       fresh = 0;
       voiced = false;
@@ -119,26 +101,10 @@ export function monitorSpeech(ctx: AudioContext, source: AudioNode, publish: (te
   source.connect(processor);
   processor.connect(ctx.destination);
 
-  function finish(durationMs: number): Promise<string> | undefined {
-    if (!worker || !streaming || !complete || stopped || Math.abs(captured / RATE * 1000 - durationMs) > 350) {
-      return undefined;
-    }
-    // Transfer ownership to the short final pass. Audio capture can close now.
-    const active = worker;
-    worker = null;
-    return new Promise(resolve => {
-      const done = (text: string) => {
-        clearTimeout(timer);
-        active.terminate();
-        resolve(text);
-      };
-      const timer = setTimeout(() => done(""), 1200);
-      active.onerror = () => done("");
-      active.onmessage = ({ data }) => {
-        if (typeof data?.final === "string") done(data.final);
-      };
-      active.postMessage("finish");
-    });
+  function finish() {
+    if (!stream || stopped) return;
+    finishing = true;
+    return stream.finish();
   }
-  return Object.assign(stop, { finish });
+  return Object.assign(stop, { finish, cancel: () => stream?.cancel() });
 }

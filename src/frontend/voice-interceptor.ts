@@ -940,22 +940,11 @@ export function mountVoiceInputInterceptor({ signal }: { signal?: AbortSignal } 
     const isSendQueued = canQueueSend && snapshot.sendingPending === true;
     const transcribingLabel = isSendQueued ? words().voice.transcribingAndSending : words().voice.transcribing;
 
-    // Во время распознавания прячем волну и показываем спиннер рядом со статусом,
-    // чтобы справа была полноценная кнопка отправки (особенно важно на мобильных).
-    if (canvasElement) {
-      canvasElement.style.display = isTranscribing ? "none" : "block";
-    }
     if (spinnerElement) {
       spinnerElement.style.display = isTranscribing ? "flex" : "none";
-      spinnerElement.style.color = isSendQueued ? "#10b981" : "var(--muted-foreground,#71717a)";
+      spinnerElement.style.color = "inherit";
     }
-    if (timerElement) {
-      timerElement.style.flex = isTranscribing ? "1" : "0 0 auto";
-      timerElement.style.minWidth = isTranscribing ? "0" : "";
-      timerElement.style.fontFamily = isTranscribing ? "var(--font-sans,inherit)" : "monospace";
-      timerElement.style.fontSize = isTranscribing ? "13px" : "12px";
-      timerElement.style.fontWeight = isTranscribing ? "500" : "600";
-    }
+    if (timerElement) timerElement.setAttribute("aria-live", "polite");
     if (confirmBtnElement) {
       confirmBtnElement.style.display = canQueueSend ? "flex" : "none";
       confirmBtnElement.disabled = !canQueueSend || isSendQueued;

@@ -32,7 +32,8 @@ The `rpcContract` contract is declared in `server.ts`. BB defines the method pat
 | `deleteEngineModel` | settings page | `{ engine, model }` — delete a model and return the freed size |
 | `updateSettings` | settings page | settings change; keys are written to the machine, not returned |
 | `uiLanguage` | browser dictation | the saved interface language |
-| `transcribeAudio` | browser dictation (fallback) | base64 audio, MIME type, file name, interface language → `{ ok, text, rawText?, error }` |
+| `tinyStream` | server TinyASR | status, install, start, ordered 16 kHz PCM16LE pushes, finish or cancel → readiness and optional text |
+| `transcribeAudio` | batch dictation | base64 audio, MIME type, file name, interface language → `{ ok, text, rawText?, error }` |
 | `improveText` | Improve button | `{ text, uiLanguage? }` → `{ ok, text, error }` |
 
 `transcribeAudio` and `improveText` do not throw: an error comes back in the `error` field with `ok: false`. `improveText` runs on the server when the server knows the AI pass key, otherwise on the machine with a 40-second timeout.
