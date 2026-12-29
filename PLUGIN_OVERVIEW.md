@@ -14,6 +14,12 @@ Install in advance or let the first recording download the verified model files 
 
 Dictation requires microphone access and BB 0.48.1+ with Plugin SDK 0.6.104+. No paid service or API key is required.
 
+## Model Hub
+
+Choose a server or connected machine, open Model Hub and compare speech models across languages. Install a compatible [Parakeet or Whisper package](https://huggingface.co/csukuangfj) or import your own sherpa-onnx INT8 files. The machine needs Python 3.11–3.14 and access to PyPI on first installation. Review the license of each model before use.
+
+[Reference measurements](https://dkaraush.github.io/tinyasr/benchmark.html) show FLEURS error rates and M5 Pro throughput. Actual speed and accuracy depend on your hardware, model export and speech.
+
 ## Credits
 
 Kenzo Labs fork of [BB Voice Input by Kirill Vechkasov](https://github.com/VKirill/bb-plugin-voice-input). Speech recognition uses [TinyASR](https://github.com/dkaraush/tinyasr) with [Silero VAD](https://github.com/snakers4/silero-vad). The vocabulary repair, AI correction prompt and cleanup approach come from [Voica by Ivan Ushakov](https://github.com/Inhum/voica) (MIT).

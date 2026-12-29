@@ -10,6 +10,12 @@ On first use the selected location downloads about 37–47 MB from a [pinned Tin
 
 Requires **BB 0.48.1+ / Plugin SDK 0.6.104+**.
 
+## Model Hub
+
+Open **Settings → Kenzo Voice → Model Hub**. TinyASR runs in the browser, on BB or on an enrolled machine. Choose the BB server or a connected machine first to install Parakeet TDT or Whisper. Each target has its own library. Installation and selection are separate so a download cannot replace your working decoder mid-recording.
+
+The [Hugging Face catalog](https://huggingface.co/csukuangfj) refreshes when opened after 24 hours or when you click ↻. **Add** accepts a public repository link or a set of compatible sherpa-onnx INT8 files. The [comparison](https://dkaraush.github.io/tinyasr/benchmark.html) ranks measured models by error rate for a language. See [configuration](docs/configuration.md) for speed units, model requirements and privacy.
+
 ## Quick Start
 
 Disable any other microphone interceptor first. The original Voice Input keeps its own settings and history.

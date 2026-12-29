@@ -308,3 +308,64 @@ body > #bb-voice-active-bar {
   white-space: pre-wrap !important;
   overflow-wrap: anywhere;
 }
+
+.vi-hub-trigger, .vi-hub-action, .vi-hub-tabs button, .vi-filters button {
+  min-height: 34px;
+  padding: 6px 11px;
+  border-radius: 9px;
+  cursor: pointer;
+  font-size: 13px;
+  font-weight: 500;
+  line-height: 1.35;
+}
+.vi-hub-trigger, .vi-hub-tabs button[aria-pressed=true], .vi-hub button:hover:not(:disabled) {
+  color: var(--foreground);
+  background: color-mix(in srgb, currentColor 6%, transparent);
+}
+.vi-hub-trigger { white-space: nowrap; }
+.vi-hub-trigger span { margin-inline-start: 4px; }
+.vi-hub { min-width: 0; border-top: 1px solid var(--vi-line); padding: 12px 0; }
+.vi-hub button:disabled { opacity: .48; cursor: default; }
+.vi-hub-tabs, .vi-filters, .vi-hub-row, .vi-hub-buttons {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+.vi-hub-tabs { gap: 2px; margin-bottom: 12px; flex-wrap: wrap; }
+.vi-hub-tabs button:not([aria-pressed=true]) { color: var(--muted-foreground); }
+.vi-hub-tabs button:last-child { margin-inline-start: auto; font-size: 20px; line-height: 1; }
+.vi-filters { margin: 8px 0 12px; }
+.vi-filters :is(input, select) {
+  height: 36px;
+  padding: 0 10px;
+  border: 1px solid var(--vi-line);
+  border-radius: 9px;
+  background-color: color-mix(in srgb, currentColor 3%, transparent);
+  font-size: 13px;
+  min-width: 0;
+}
+.vi-filters select { max-width: 44%; }
+.vi-filters input { flex: 1; }
+.vi-hub-row { padding: 11px 0; border-top: 1px solid var(--vi-line); justify-content: space-between; }
+.vi-hub-row :is(strong,a) { font-size: 14px; font-weight: 550; color: var(--foreground); }
+.vi-hub a:hover, .vi-hub footer a { text-decoration: underline; text-underline-offset: 3px; }
+.vi-hub-row small, .vi-hub p { display: block; font-size: 12px; color: var(--muted-foreground); line-height: 1.5; font-variant-numeric: tabular-nums; }
+.vi-hub p { margin: 8px 0; }
+.vi-hub-buttons { flex-wrap: wrap; justify-content: flex-end; max-width: 40%; font-size: 12px; }
+.vi-hub-buttons span { color: light-dark(#15734b, #5edaa7); }
+.vi-hub-action, .vi-filters button {
+  color: var(--vi-accent);
+  background: color-mix(in srgb, var(--vi-accent) 7%, transparent);
+}
+.vi-hub progress { display: block; width: 100%; height: 4px; margin-block: 8px; accent-color: var(--vi-accent); }
+.vi-hub .vi-comparison { display: flex; justify-content: space-between; flex-wrap: wrap; gap: 6px; }
+.vi-hub p[role=alert] { color: var(--vi-accent); }
+.vi-hub footer { margin-top: 12px; }
+@container (max-width: 450px) {
+  .vi-pack { flex-wrap: wrap; }
+  .vi-hub-trigger, .vi-hub-tabs button, .vi-hub-action { font-size: 12px; padding-inline: 8px; }
+  .vi-pack-title { max-width: 51%; }
+  .vi-pack-title small { font-size: 11px; }
+  .vi-pack .vi-readiness { font-size: 11px; }
+  .vi-hub-trigger { margin-inline-start: auto; }
+}

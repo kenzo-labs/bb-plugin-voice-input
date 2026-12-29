@@ -68,7 +68,7 @@ bb-plugin-voice-input/
 ## From Recording to Draft
 
 1. The browser starts recording on the microphone button or the hotkey and remembers the composer where it started.
-2. The browser streams 16 kHz PCM to one TinyASR worker on the selected device or BB server. Live words appear at the captured selection.
+2. The browser streams 16 kHz PCM to one decoder in the browser, on BB or on an enrolled machine. Live words appear at the captured selection.
 3. The worker flushes its pending words on stop. The browser applies vocabulary and cleanup to the transcript. The send action submits the original composer once. The draft action leaves it editable. Cancel restores the original content.
 
 ### Server warm-up
@@ -115,3 +115,10 @@ Loading a model cold takes tens of seconds, so recognition is done by a daemon r
 ### Dictation model registry
 
 `src/model-hub.ts` defines the settings list and how a selection maps to persisted settings. Each row selects one model and location. The recording settings endpoint loads the list without probing the file engine. A new streaming runtime needs its own adapter for ordered PCM, finish and cancellation. The browser and portable server runtime share a WASM decoder. On Linux, an optional native worker uses the same pinned upstream revision and weights. Run `scripts/build-tiny-native.sh /path/to/plugins/kenzo-voice/tinyasr` with Rust, curl and gzip on the BB server to install it in the model cache. The server picks the runtime before the first frame and keeps it until finish or cancellation. Run `TINYASR_CACHE=/path/to/cache npm run test:server` after building to exercise the packaged worker with verified model assets.
+
+
+## Extending Model Hub
+
+`src/hub.ts` defines the package schema, source aliases and recognized file layouts. `src/hub-catalog.ts` discovers revisions on BB. `src/benchmarks.ts` maps numeric measurements by exact reference ID. Add a new compatible export through the UI or CLI. For a different architecture, extend the ID schema, file selection, canonical filenames, download query and offline recognizer factory in `python/hub.py`. Add language constraints and fixtures. Only add a benchmark mapping when a matching measurement exists.
+
+`src/hub-runtime.ts` runs on BB and enrolled machines and stages installations outside the active revision. `src/tiny-server.ts` hands the current session its own process. The Python worker accepts the same length-prefixed PCM protocol as the native TinyASR worker. It decodes a bounded rolling phrase for preview and commits segments at low-energy boundaries. The same worker finalizes the text. Model switches invalidate the spare decoder while in-flight recordings retain theirs.

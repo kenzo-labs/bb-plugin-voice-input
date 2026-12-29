@@ -350,3 +350,33 @@ test("ImprovementBanner keeps composer root bound in compact mode when Improveme
   assert.equal(manualImprovement.getRootForComposer(current.key), shell);
   assert.equal(manualImprovement.getComposerForElement(mic), current);
 });
+
+test("Model Hub distinguishes server and machine libraries and selects installed packages", async t => {
+  t.after(() => { cleanup(); resetDictationSettings(); });
+  const app = await loadPluginApp(() => import("../app.tsx"));
+  const section = app.settingsSections.find(item => item.id === "voice-input")!;
+  const model = { id: "parakeet:csukuangfj/sherpa-onnx-nemo-parakeet-tdt-0.6b-v3-int8", sha: "1".repeat(40), bytes: 671607391 };
+  const settings = { tinyPlace: "server", tinyLanguage: "ru", streamModel: "tinyasr", tinyWarm: false };
+  const targets: unknown[] = [];
+  const slot = renderSlot(section, {}, { pluginId: "voice-input", rpc: {
+    recorderSettings: () => ({ settings }),
+    tinyMachines: () => [{ id: "laptop", name: "Mac", online: true }],
+    tinyStream: () => ({ ready: true }),
+    updateSettings: patch => { Object.assign(settings, patch); return { saved: true }; },
+    hubCatalog: () => ({ models: [model], time: 1, stale: false }),
+    hubAction: input => {
+      targets.push(input);
+      return { busy: "", models: [model], progress: 0, times: {}, failed: "", error: "" };
+    },
+  } });
+  const openHub = await slot.findByRole("button", { name: "Model Hub" });
+  await act(async () => fireEvent.click(openHub));
+  await slot.findByText("Parakeet v3");
+  assert.deepEqual(targets, [{}]);
+  await act(async () => fireEvent.change(slot.getByRole("combobox", { name: "Run on" }), { target: { value: "laptop" } }));
+  await waitFor(() => assert.deepEqual(targets[1], { hostId: "laptop" }));
+  await act(async () => fireEvent.click(slot.getByText("Use")));
+  assert.equal(settings.streamModel, model.id);
+  assert.equal(settings.tinyLanguage, "auto");
+  assert.equal(slot.queryByText("Catalog"), null);
+});

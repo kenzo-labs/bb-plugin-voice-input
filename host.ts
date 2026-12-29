@@ -362,19 +362,25 @@ function monoWav(samples: Buffer) {
 // One decoder pool per BB worker, independent of file recognition and its keys.
 const speechWorkers = new WeakMap<AbortSignal, ReturnType<typeof tinyServer>>();
 
+function machineSpeech(context: { lifecycle: { signal: AbortSignal }; experimental_paths: { dataDir: string } }) {
+  const signal = context.lifecycle.signal;
+  let speech = speechWorkers.get(signal);
+  if (!speech) {
+    const worker = tinyServer(join(context.experimental_paths.dataDir, "tinyasr"));
+    speechWorkers.set(signal, worker);
+    signal.addEventListener("abort", worker.dispose, { once: true });
+    speech = worker;
+  }
+  return speech;
+}
+
 export default experimental_defineHostEntry({
   contract: hostContract,
   experimental_signals: hostSignals,
   handlers: {
+    hubAction: (input, context) => machineSpeech(context).hubAction(input),
     tinySpeech: async ({ request, config }, context) => {
-      const signal = context.lifecycle.signal;
-      let speech = speechWorkers.get(signal);
-      if (!speech) {
-        const worker = tinyServer(join(context.experimental_paths.dataDir, "tinyasr"));
-        speechWorkers.set(signal, worker);
-        signal.addEventListener("abort", worker.dispose, { once: true });
-        speech = worker;
-      }
+      const speech = machineSpeech(context);
       if (config) speech.configure({ ...config, tinyPlace: "server" });
       return request ? speech.request(request) : { ready: true };
     },

@@ -1,3 +1,5 @@
+import { decoderCommand, hubRuntime } from "./hub-runtime.ts";
+import type { Entry } from "./hub.ts";
 import { spawn } from "node:child_process";
 import { existsSync } from "node:fs";
 import { Worker } from "node:worker_threads";
@@ -38,9 +40,9 @@ const bytes = workerData.paths.map((path, i) => {
 
 // Choose a runtime before capturing the first sample. Never switch mid-session.
 function openDecoder(dir: string, paths: string[], language: string, terms: boolean,
-  onText: (text: string) => void, stop: () => void) {
+  onText: (text: string) => void, stop: () => void, model?: Entry) {
   const native = join(dir, "tinyasr-8bdecc4d");
-  if (process.platform !== "linux" || !existsSync(native)) {
+  if (!model && (process.platform !== "linux" || !existsSync(native))) {
     const worker = new Worker(source, { eval: true, workerData: { paths, language, terms } });
     worker.on("error", stop);
     worker.on("exit", stop);
@@ -48,7 +50,8 @@ function openDecoder(dir: string, paths: string[], language: string, terms: bool
     return worker;
   }
 
-  const child = spawn(native, [language, ...paths.slice(1), terms ? "terms" : "plain"], {
+  const cmd = model ? decoderCommand(dir, model, language) : undefined;
+  const child = spawn(cmd?.python ?? native, cmd?.args ?? [language, ...paths.slice(1), terms ? "terms" : "plain"], {
     stdio: ["pipe", "pipe", "ignore"],
   });
   child.on("error", stop);
@@ -111,6 +114,7 @@ export function tinyServer(dir: string, launch = openDecoder) {
   }
 
   type Session = {
+    engine?: string;
     id?: string;
     loaded?: boolean;
     worker?: ReturnType<typeof openDecoder>;
@@ -123,6 +127,10 @@ export function tinyServer(dir: string, launch = openDecoder) {
   let refill: ReturnType<typeof setTimeout> | undefined;
   let terms = true;
   let disposed = false;
+  let engine = "tinyasr";
+  const hub = hubRuntime(dir, id => {
+    if (engine === id) { discardSpare(); void warm(); }
+  });
 
   function discardSpare() {
     const unused = spare;
@@ -133,18 +141,19 @@ export function tinyServer(dir: string, launch = openDecoder) {
     }
   }
 
-  function load(s: Session, language: string) {
+  function load(s: Session, language: string, model?: Entry) {
+    s.engine = model?.id ?? "tinyasr";
     const stop = () => {
       if (s === spare) discardSpare();
       if (s.id && sessions.get(s.id) === s) close(s.id);
     };
     const paths = assetsFor(language).map(([, hash]) => join(dir, hash));
-    s.worker = launch(dir, paths, language, terms, text => {
+    s.worker = launch(model ? hub.dir : dir, paths, language, terms, text => {
       if (!s.id) clearTimeout(s.timer);
       s.loaded = true;
       s.pending?.resolve(text);
       s.pending = undefined;
-    }, stop);
+    }, stop, model);
   }
 
   // Only an unused worker may be handed out. Never keep speech between recordings.
@@ -152,9 +161,12 @@ export function tinyServer(dir: string, launch = openDecoder) {
     if (!warmLanguage || disposed || spare || sessions.size) return;
     try {
       const target = warmLanguage;
-      if (!await ready(target, false) || target !== warmLanguage || disposed || spare || sessions.size) return;
+      const current = engine;
+      const model = current === "tinyasr" ? undefined : await hub.get(current);
+      if (current === "tinyasr" ? !await ready(target, false) : !model) return;
+      if (current !== engine || target !== warmLanguage || disposed || spare || sessions.size) return;
       const s: Session = {};
-      load(s, warmLanguage);
+      load(s, warmLanguage, model);
       spare = s;
       s.timer = setTimeout(() => { if (spare === s) discardSpare(); }, 75000);
     } catch {
@@ -162,9 +174,10 @@ export function tinyServer(dir: string, launch = openDecoder) {
     }
   }
 
-  function configure({ tinyPlace, tinyLanguage, tinyTerms, tinyWarm = true }: Pick<StoredSettings, "tinyPlace" | "tinyLanguage" | "tinyTerms"> & { tinyWarm?: boolean }) {
+  function configure({ streamModel = "tinyasr", tinyPlace, tinyLanguage, tinyTerms, tinyWarm = true }: Pick<StoredSettings, "tinyPlace" | "tinyLanguage" | "tinyTerms"> & { tinyWarm?: boolean; streamModel?: string }) {
     const language = tinyPlace === "server" && tinyWarm ? tinyLanguage : undefined;
-    if (language !== warmLanguage || terms !== tinyTerms) discardSpare();
+    if (engine !== streamModel || language !== warmLanguage || terms !== tinyTerms) discardSpare();
+    engine = streamModel;
     warmLanguage = language;
     terms = tinyTerms;
     void warm();
@@ -187,7 +200,7 @@ export function tinyServer(dir: string, launch = openDecoder) {
   async function request({ action, id, language, pcm }: Omit<z.infer<typeof tinyStream.input>, "pcm"> & { pcm?: string | Uint8Array }): Promise<z.infer<typeof tinyStream.output>> {
     if (disposed && action !== "cancel") throw new Error("TinyASR session closed");
     if (action === "status" || action === "install") {
-      const installed = await ready(language ?? "auto", action === "install");
+      const installed = engine === "tinyasr" ? await ready(language ?? "auto", action === "install") : !!await hub.get(engine);
       if (action === "install") void warm();
       return { ready: installed, warm: warmLanguage === (language ?? "auto") && !!spare?.loaded };
     }
@@ -211,11 +224,15 @@ export function tinyServer(dir: string, launch = openDecoder) {
     s.timer = setTimeout(() => close(id), start ? 75000 : 30000);
     try {
       if (start && !s.worker) {
-        await ready(requested, true);
+        const current = engine;
+        const model = current === "tinyasr" ? undefined : await hub.get(current);
+        if (current === "tinyasr") await ready(requested, true);
+        else if (!model) throw new Error("Model unavailable");
         if (sessions.get(id) !== s) return { ready: false };
-        load(s, requested);
+        load(s, requested, model);
       }
       if (start && s.loaded) return { ready: true, text: "" };
+      const began = performance.now();
       const text = await new Promise<string>((resolve, reject) => {
         s.pending = { resolve, reject };
         if (start) return;
@@ -224,7 +241,10 @@ export function tinyServer(dir: string, launch = openDecoder) {
         s.worker!.postMessage(action === "finish" ? "finish" :
           new Int16Array(bytes.buffer, bytes.byteOffset, bytes.length / 2));
       });
-      if (action === "finish") close(id);
+      if (action === "finish") {
+        if (s.engine && text) hub.times[s.engine] = Math.round(performance.now() - began);
+        close(id);
+      }
       return { ready: true, text };
     } catch (error) {
       if (sessions.get(id) === s) close(id);
@@ -232,9 +252,10 @@ export function tinyServer(dir: string, launch = openDecoder) {
     }
   }
   return {
-    request, configure,
+    request, configure, hubAction: hub.action,
     dispose() {
       disposed = true;
+      hub.dispose();
       clearTimeout(refill);
       discardSpare();
       for (const id of sessions.keys()) close(id);

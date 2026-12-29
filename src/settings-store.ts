@@ -5,6 +5,7 @@
 // секретного ключа, живёт в собственном хранилище, а страница раскладывает их
 // по вкладкам. Секрет остаётся дескриптором: BB держит его в файле 0600 и
 // не отдаёт во фронтенд.
+import { hubId } from "./hub.ts";
 import { streamIds, streamLanguages, streamPlaces } from "./model-hub.ts";
 import { z } from "zod";
 import { ENGINE_IDS, LANGUAGES } from "./contract.ts";
@@ -79,7 +80,7 @@ export const storedSettingsSchema = z
     spaceHoldDelayMs: z.number().int().min(150).max(1000),
     spaceEnterSend: z.boolean(),
     livePreview: z.boolean(),
-    streamModel: z.enum(streamIds),
+    streamModel: z.union([z.enum(streamIds), hubId]),
     tinyLanguage: z.enum(streamLanguages),
     tinyPlace: z.enum(streamPlaces),
     tinyTerms: z.boolean(),

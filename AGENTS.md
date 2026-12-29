@@ -4,7 +4,7 @@
 
 ## Project Overview
 
-A BB voice input plugin: the browser records speech, local Whisper/GigaAM or cloud Groq/OpenAI/Google turn it into text, and the plugin cleans it up and inserts it into the BB chat draft. More in `.ai-factory/DESCRIPTION.md`.
+BB dictation runs TinyASR in the browser, on BB or on an enrolled machine. Model Hub adds server and machine Parakeet and Whisper via sherpa-onnx. The file transcription service is separate. More in `.ai-factory/DESCRIPTION.md`.
 
 ## Tech Stack
 
@@ -45,6 +45,9 @@ bb-plugin-voice-input/
 | `app.tsx` | browser plugin app entry point |
 | `src/contract.ts` | Zod config schema and the machine RPC contract |
 | `src/settings-store.ts` | plugin settings and their defaults |
+| `src/hub.ts`, `src/hub-catalog.ts`, `src/benchmarks.ts` | package layout, discovery and benchmark data |
+| `src/hub-runtime.ts`, `python/hub.py` | installation and private ONNX decoder |
+| `src/frontend/model-browser.tsx` | Model Hub settings |
 | `src/pipeline.ts` | shared cloud recognition and text processing pipeline |
 | `python/voiced.py` | local recognition daemon on a Unix socket |
 

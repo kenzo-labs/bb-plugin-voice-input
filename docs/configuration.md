@@ -6,6 +6,16 @@ Open **Settings → Kenzo Voice**. Choose **Speech language** and **Run on**. Th
 
 On device keeps audio in the current browser. BB server processes audio directly. Selecting an enrolled machine forwards audio from BB to that host. A machine that goes offline interrupts the recording. The target stays fixed throughout the recording. Settings are shared across clients of the same BB instance, while each browser has its own device cache.
 
+## Model Hub
+
+For Parakeet or Whisper, select **BB server** or a connected machine in **Run on**, then open **Model Hub**. Changing the target selects TinyASR there. **Install** downloads the files to the chosen machine. Wait for verification and press **Use**. **My models** shows that machine's imported packages and the built-in TinyASR option. The selected model can stay warm. Parakeet uses its automatic multilingual decoder. Multilingual Whisper also offers explicit language selection. Settings apply to everyone sharing the instance.
+
+- **Catalog** requests public package metadata from Hugging Face and [benchmark numbers](https://dkaraush.github.io/tinyasr/benchmark.html) when opened, at most daily unless you press ↻. Cached results last until the BB plugin restarts. A new revision needs a separate update click. Previous files may remain on disk.
+- **Add** accepts a public Hugging Face repository URL or ID. Official NVIDIA Parakeet TDT 0.6B v2/v3 and OpenAI Whisper links resolve to corresponding sherpa-onnx exports. Inspect the resolved repository link, model license and size before installing. Other repositories must identify Whisper or Parakeet in their name and have a matching file layout.
+- For local files, choose the whole set together. Whisper requires `<prefix>-encoder.int8.onnx`, `<prefix>-decoder.int8.onnx` and `<prefix>-tokens.txt` (an empty prefix without a hyphen also works). Parakeet TDT uses `encoder.int8.onnx`, `decoder.int8.onnx`, `joiner.int8.onnx`, `tokens.txt` and `encoder.int8.weights` if present. Keep the panel open during upload. A maximum of 4 GB applies per package. Use only trusted weights. The browser sends the files through BB to the chosen destination.
+- The first installation needs a supported Python 3.11–3.14 CPU platform, internet access to PyPI and free space for the private runtime and weights. Python is invoked as `python3` on macOS/Linux or `python` on Windows. The installer uses pinned pip, NumPy and sherpa-onnx wheels. It loads the recognizer before activating the revision. No audio goes to the catalog or benchmark sites.
+- The comparison language changes only the ranking. Lower FLEURS WER (word errors) or CER (character errors) is better. A missing number means no matching measurement. Speed is the reference model's audio duration divided by processing time on M5 Pro, with different runtimes from this plugin. The last finish time is the selected machine's decoder latency after the final frame, excluding transport. It resets on restart. Only timings are retained in memory.
+
 ## File Recognition Engines
 
 These engines serve separate file requests through the BB voice service and [CLI](cli.md). Switching TinyASR locations leaves the file engine unchanged.

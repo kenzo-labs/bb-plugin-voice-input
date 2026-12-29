@@ -4,6 +4,20 @@
 
 The plugin registers the `bb kenzo-voice` command group. Without a subcommand, `status` runs.
 
+## Dictation models
+
+```sh
+bb kenzo-voice hub list
+bb kenzo-voice hub refresh
+bb kenzo-voice hub inspect nvidia/parakeet-tdt-0.6b-v3
+bb kenzo-voice hub install nvidia/parakeet-tdt-0.6b-v3 --machine server
+bb kenzo-voice hub installed --machine server
+bb kenzo-voice hub use nvidia/parakeet-tdt-0.6b-v3 --machine server
+bb kenzo-voice hub use tinyasr --machine server
+```
+
+Replace `server` with an enrolled machine name or ID. Omitting the flag targets the selected remote machine or the BB server. Installation runs asynchronously. Check `installed` for progress, errors and installed revision IDs before switching. Use accepts a repository ID, a supported link or the full ID returned by `installed`.
+
 ## Command List
 
 | Command | What it does |

@@ -5,6 +5,8 @@
 // Плагин регистрирует сервис «kenzo-voice» с transcribe() и реализует
 // распознавание в host.ts; здесь живут настройки, CLI и доставка на машины.
 import { type BbPluginApi } from "@get-bb/plugin-sdk";
+import { hubAction, hubCatalog, repoInput, whisperOptions } from "./src/hub.ts";
+import { catalog } from "./src/hub-catalog.ts";
 import { hostContract } from "./src/host-contract.js";
 import { tinySocket } from "./src/tiny-socket.js";
 import { tinyServer, tinyStream } from "./src/tiny-server.js";
@@ -75,6 +77,7 @@ const KEY_SLOTS = [
 /** Контракт страницы плагина: она читает состояние и запускает установку. */
 export const rpcContract = defineRpcContract({
   // The recorder must not wait for Python package checks on cold start.
+  hubCatalog, hubAction,
   tinyStream,
   tinyMachines: {
     input: z.null(),
@@ -448,17 +451,17 @@ export default async function plugin(bb: BbPluginApi) {
 
   const tiny = tinyServer(join(bb.server.experimental_dataDir, "plugins", bb.pluginId, "tinyasr"));
   let selected = "";
-  let speechConfig = { tinyLanguage: "auto", tinyTerms: true, tinyWarm: false };
+  let speechConfig = { streamModel: "tinyasr", tinyLanguage: "auto", tinyTerms: true, tinyWarm: false };
   function notifyMachine(hostId: string, active: boolean) {
     const config = { ...speechConfig, tinyWarm: active && speechConfig.tinyWarm };
     // A disconnected machine stays selected. Never reroute its audio.
     void host.call("tinySpeech", { config }, { hostId }).catch(() => {});
   }
   function configureSpeech(settings: StoredSettings, startup = false) {
-    const { tinyLanguage, tinyTerms, tinyWarm, tinyHost, tinyPlace } = settings;
+    const { streamModel, tinyLanguage, tinyTerms, tinyWarm, tinyHost, tinyPlace } = settings;
     const previous = selected;
     selected = tinyPlace === "server" ? tinyHost : "";
-    speechConfig = { tinyLanguage, tinyTerms, tinyWarm };
+    speechConfig = { streamModel, tinyLanguage, tinyTerms, tinyWarm };
     tiny.configure({ ...settings, tinyWarm: tinyWarm && !selected });
     if (previous && previous !== selected) notifyMachine(previous, false);
     if (selected && !startup) notifyMachine(selected, true);
@@ -487,7 +490,13 @@ export default async function plugin(bb: BbPluginApi) {
     }, { hostId, timeoutMs: 75000 });
   }
   bb.http.experimental_websocket("/tiny-stream", tinySocket({ request: speechRequest }));
+  const browse = catalog();
+  async function manageModels({ hostId, ...action }: z.infer<typeof hubAction.input>) {
+    return hostId ? host.call("hubAction", action, { hostId, timeoutMs: 20000 }) : tiny.hubAction(action);
+  }
   bb.rpc.register(rpcContract, {
+    hubCatalog: browse,
+    hubAction: manageModels,
     tinyStream: speechRequest,
     tinyMachines: async () => (await bb.sdk.hosts.list()).map(item => ({
       id: item.id, name: item.name, online: item.status === "connected",
@@ -813,6 +822,8 @@ export default async function plugin(bb: BbPluginApi) {
     name: "kenzo-voice",
     summary: "Voice input: engine setup, status and transcript history",
     commands: [
+      { name: "hub", summary: "Browse, install or select dictation models",
+        usage: "bb kenzo-voice hub [list|refresh|installed|inspect|install|use] [owner/repo] [--machine server|<name>]" },
       { name: "status", summary: "Engine status on the machine", usage: "bb kenzo-voice status [--machine <name>]" },
       {
         name: "setup",
@@ -845,6 +856,34 @@ export default async function plugin(bb: BbPluginApi) {
       const flags = readFlags(argv);
       const [command = "status"] = flags.positional;
       try {
+        if (command === "hub") {
+          const [, action = "list", input = ""] = flags.positional;
+          if (action === "list" || action === "refresh") {
+            const { models, stale } = await browse({ refresh: action === "refresh" });
+            return ok(JSON.stringify({ stale, models: models.slice(0, 100) }));
+          }
+          const repo = repoInput(input);
+          if ((action === "inspect" || action === "install") && !repo) throw new Error("Provide a Hugging Face model ID or URL");
+          if (action === "inspect") return ok(JSON.stringify((await browse({ repo })).models[0]));
+          const hostId = flags.machine === "server" ? "" : flags.machine ? await resolveHostId(bb, host, flags.machine) : selected;
+          if (action === "install") {
+            const [model] = (await browse({ repo })).models;
+            const state = await manageModels({ hostId, install: model });
+            return ok(JSON.stringify({ target: hostId || "server", id: model.id, busy: state.busy,
+              ready: state.models.some(m => m.id === model.id && m.sha === model.sha) }));
+          }
+          const state = await manageModels({ hostId });
+          if (action === "installed") return ok(JSON.stringify({ target: hostId || "server", ...state }));
+          if (action !== "use") throw new Error("Unknown Model Hub command");
+          const streamModel = input === "tinyasr" ? input :
+            state.models.find(m => m.id === input || (repo && m.id.endsWith(":" + repo)))?.id;
+          if (!streamModel) throw new Error("Model is not installed on this machine");
+          const { tinyLanguage } = await readSettings();
+          await writeSettings({ tinyPlace: "server", tinyHost: hostId, streamModel,
+            tinyLanguage: streamModel === "tinyasr" || whisperOptions(streamModel).includes(tinyLanguage) ? tinyLanguage : "auto" });
+          bb.realtime.publish("state-changed", { settings: true });
+          return ok(JSON.stringify({ target: hostId || "server", streamModel }));
+        }
         if (command === "apply-settings") {
           const { delivered, failed } = await pushConfig();
           return ok(

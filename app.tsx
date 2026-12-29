@@ -1,4 +1,6 @@
 import "./app.css";
+import { ModelBrowser } from "./src/frontend/model-browser";
+import { modelName, whisperOptions } from "./src/hub";
 import { voiceEffects } from "./src/frontend/composer-delivery";
 import { useCallback, useEffect, useRef, useState, useSyncExternalStore } from "react";
 import { definePluginApp, useRealtime, useRpc } from "@get-bb/plugin-sdk/app";
@@ -193,7 +195,8 @@ function HotkeySettings({
   );
 }
 
-function ModelStatus({ place, hostId, language, keepWarm, t }: {
+function ModelStatus({ place, hostId, language, keepWarm, t, active, open, toggle }: {
+  active: string; open: boolean; toggle: () => void;
   place: StreamPlace; hostId?: string; language: string; keepWarm: boolean; t: Dictionary;
 }) {
   const rpc = useRpc<typeof rpcContract>();
@@ -240,16 +243,17 @@ function ModelStatus({ place, hostId, language, keepWarm, t }: {
         <path d="M4 14v4m5-9v14m5-19v24m5-17v10m5-14v18m5-11v4" />
       </svg>
       <div className="vi-pack-title">
-        <strong>TinyASR</strong>
-        <small>{pack.id.toUpperCase().replaceAll("-", " · ")}　{size} MB</small>
+        <strong>{modelName(active)}</strong>
+        <small>{active === "tinyasr" ? pack.id.toUpperCase().replaceAll("-", " · ") + "　" + size + " MB" : "ONNX · INT8"}</small>
       </div>
       <span className="vi-readiness" data-state={state} aria-live="polite">
         {state === "missing" || state === "error" ? (
-          <button type="button" onClick={() => { setState("loading"); setAttempt(n => n + 1); }}>
+          <button type="button" onClick={() => { if (active !== "tinyasr") return toggle(); setState("loading"); setAttempt(n => n + 1); }}>
             {state === "error" ? t.voice.errorRetry : t.tiny.install}
           </button>
         ) : state === "warm" ? t.tiny.warm : state === "ready" ? t.tiny.installed : t.status.loading}
       </span>
+      <button type="button" className="vi-hub-trigger" aria-expanded={open} onClick={toggle}>Model Hub <span aria-hidden="true">{open ? "⌃" : "⌄"}</span></button>
     </div>
   );
 }
@@ -275,20 +279,25 @@ function TinySettings({ t, values, save }: {
   const { place, language } = tinyOptions(values);
   const hostId = place === "server" && values.tinyHost ? String(values.tinyHost) : undefined;
   const target = hostId ?? place;
+  const [open, setOpen] = useState(false);
+  const active = place === "server" && values.streamModel ? String(values.streamModel) : "tinyasr";
+  const tiny = active === "tinyasr";
+  const allowed = whisperOptions(active);
   const keepWarm = place === "server" && values.tinyWarm !== false;
   const unavailable = hostId && !machines.some(item => item.id === hostId && item.online);
-  const options = Object.entries(speechNames).map(([value, label]) => ({ value, label }))
+  const options = Object.entries(speechNames).filter(([id]) => tiny || allowed.includes(id)).map(([value, label]) => ({ value, label }))
     .sort((a, b) => a.label.localeCompare(b.label, frontendLanguage()));
   return (
     <>
       <section className="vi-models" aria-label={t.tiny.engine}>
-        <ModelStatus key={JSON.stringify([target, language, keepWarm, values.tinyTerms])}
+        <ModelStatus key={JSON.stringify([target, language, keepWarm, values.tinyTerms, active])}
+          active={active} open={open} toggle={() => setOpen(v => !v)}
           place={place} language={language} hostId={hostId} keepWarm={keepWarm} t={t} />
-        <label className="vi-tiny-language">
+        {(tiny || allowed.length > 0) && <label className="vi-tiny-language">
           {t.general.speechLanguage}
           <Select value={language} onChange={tinyLanguage => void save({ tinyLanguage })}
-            options={[{ value: "auto", label: t.tiny.auto }, ...options]} />
-        </label>
+            options={[{ value: "auto", label: tiny ? t.tiny.auto : t.hub.auto }, ...options]} />
+        </label>}
         <label className="vi-tiny-language">
           {t.tiny.location}
           <select value={target} onChange={e => {
@@ -309,6 +318,12 @@ function TinySettings({ t, values, save }: {
         </label>
         <p className="vi-route">{unavailable ? t.tiny.offline : hostId ? t.tiny.machineHint :
           place === "device" ? t.tiny.deviceHint : t.tiny.serverHint}</p>
+        {open && <ModelBrowser key={target} active={active} language={language} device={place === "device"}
+          hostId={hostId} t={t} choose={id => {
+            const supported = id === "tinyasr" || whisperOptions(id).includes(language);
+            void save({ streamModel: id, tinyLanguage: supported ? language : "auto" });
+            setOpen(false);
+          }} />}
         {place === "server" && (
           <Toggle label={t.tiny.keepWarm} hint={keepWarm ? t.tiny.warmHint : t.tiny.coldHint}
             checked={keepWarm} onChange={tinyWarm => void save({ tinyWarm })} />

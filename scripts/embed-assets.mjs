@@ -10,6 +10,7 @@ const assets = [
   { key: "voiced.py", path: join(root, "python", "voiced.py") },
   { key: "engines.py", path: join(root, "python", "engines.py") },
   { key: "download.py", path: join(root, "python", "download.py") },
+  { key: "hub.py", path: join(root, "python", "hub.py") },
 ];
 
 const parts = await Promise.all(

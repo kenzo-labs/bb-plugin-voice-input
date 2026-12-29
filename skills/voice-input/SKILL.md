@@ -5,6 +5,12 @@ description: Настроить и проверить локальный гол�
 
 # Голосовой ввод BB
 
+## Model Hub
+
+Для просьбы «добавь модель для диктовки» используй `bb kenzo-voice hub list` или `hub refresh`. Проверь экспорт и размер командой `bb kenzo-voice hub inspect <owner/repo>`. Поддерживаются публичные пакеты sherpa-onnx INT8 для Parakeet TDT и Whisper. Ссылка на NVIDIA Parakeet v3 или OpenAI Whisper может указывать на исходную модель, тогда покажи выбранный экспорт.
+
+Запускай `bb kenzo-voice hub install <owner/repo> --machine <имя>`, для сервера укажи `server`. Проверь `bb kenzo-voice hub installed --machine <имя>` до появления нужной ревизии или ошибки. Если пользователь просит переключить диктовку, выполни `bb kenzo-voice hub use <owner/repo> --machine <имя>` и проверь `bb kenzo-voice config`. Для встроенной модели укажи `tinyasr`. Установка сама по себе сохраняет текущую модель. Для браузера доступна только TinyASR.
+
 ## Диктовка в чате
 
 В Settings → Kenzo Voice выбери язык речи и место распознавания. Пакет TinyASR подбирается по языку.

@@ -6,6 +6,32 @@ export type Dictionary = {
   tabs: { general: string; dictation: string; vocabulary: string; cloud: string; data: string };
   language: { label: string; auto: string };
 
+  hub: {
+    catalog: string;
+    mine: string;
+    add: string;
+    refresh: string;
+    use: string;
+    active: string;
+    search: string;
+    check: string;
+    invalid: string;
+    files: string;
+    select: string;
+    target: string;
+    compare: string;
+    hint: string;
+    speed: string;
+    wait: string;
+    more: string;
+    empty: string;
+    runtime: string;
+    local: string;
+    failed: string;
+    updated: string;
+    auto: string;
+    quality: string;
+  };
   tiny: {
     auto: string;
     location: string;

@@ -415,3 +415,15 @@ test("selected BB machine receives only its own TinyASR session, including binar
     await assert.rejects(harness.behavior.callRpc("tinyStream", { action: "start", id: crypto.randomUUID(), hostId: "host_a" }));
   } finally { await harness.lifecycle.dispose(); }
 });
+
+test("Model Hub CLI refuses to switch to an absent model or offline machine", async () => {
+  await withServer(async ({ harness }) => {
+    const cli = harness.inspection.registrations.cli;
+    const result = await cli.run(["hub", "installed", "--machine", "server"], {});
+    assert.deepEqual(JSON.parse(result.stdout).models, []);
+    assert.equal((await cli.run(["hub", "use", "openai/whisper-tiny"], {})).exitCode, 1);
+    assert.equal((await cli.run(["hub", "installed", "--machine", "absent"], {})).exitCode, 1);
+    const original = await harness.behavior.callRpc("recorderSettings", null);
+    assert.equal(original.settings.streamModel, "tinyasr");
+  });
+});
